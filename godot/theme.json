@@ -1,0 +1,7 @@
+{
+  "name": "Collector",
+  "version": "0.1.0",
+  "author": "RAMRaiders",
+  "description": "A retro collection kept as a collector keeps one: a display cabinet of its machines, a page for each system, a shelf of spines, each game graded and catalogued",
+  "main": "res://themes/collector/collector.gd"
+}
