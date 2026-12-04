@@ -1,13 +1,14 @@
 # Collector: a Forma theme for a retro collection, kept as a collector keeps one.
 #
-# - Home: a display cabinet, a compartment for each kind of system (consoles, handhelds,
-#   computers…), its machines standing on its shelves and a brass plate saying what it holds.
-#   The one selected is lit; left and right go along the cabinet.
+# - Home: a wall of posters, one for each kind of system (consoles, handhelds, computers…), each
+#   a collage of its systems' best sellers (their cartridges, discs and tapes) over its name, what
+#   it holds and its systems' logos. The one selected is lifted and lit; left and right go along
+#   the wall.
 # - A system: a page of what it is (its logo, its life, its hardware, a photo, its best sellers,
 #   a fact), with the pictures and facts of each system Cyber keeps (packed with the theme).
 # - A system's games: the shelf of spines, then each game graded and catalogued (shelf.gd).
 #
-# Everything is drawn once and kept: the cabinet's machines decoded on a worker the first time
+# Everything is drawn once and kept: the posters' pictures decoded on a worker the first time
 # they show, then nothing moves but what the pad moves. No endless motion.
 extends FormaTheme
 
@@ -20,7 +21,7 @@ const BRASS := Color("#e0b866")
 const AMBER := Color("#e6a24c")
 const NEON := BRASS
 
-## Batocera's hardware words: the compartment's name plate says what each holds.
+## Batocera's hardware words: what each kind's poster says under its name.
 const KINDS := {
 	"console": "Plugged into the living-room TV",
 	"portable": "Batteries included",
@@ -31,21 +32,16 @@ const KINDS := {
 	"system": "Settings and helpers",
 }
 
-## A compartment of the cabinet, and where its shelves and plate are in it.
-const BAY := Vector2(560, 840)
-const BAY_GAP := 28.0
-const BAYS_LEFT := 76.0
-const BAYS_TOP := 112.0
-const FRAME := 18.0
-## Where machines stand inside a compartment (above its plate): up to three shelves, three
-## machines a shelf, each as big as its shelf's room lets it.
-const ROOM := Rect2(18, 18, 524, 686)
-const SHELF_MAX := 3
-const PER_SHELF := 3
-const PLATE := Rect2(50, 716, 460, 94)
-const WOOD := Color("#3b2516")
-const WOOD_LIGHT := Color("#6e4a2c")
-const FELT := Color("#17120e")
+## A poster on the wall, three across; its collage at the top, its words under it.
+const POSTER := Vector2(560, 860)
+const POSTER_GAP := 34.0
+const POSTERS_LEFT := 76.0
+const POSTERS_TOP := 100.0
+const COLLAGE := Rect2(22, 22, 516, 560)
+## The most pictures a poster's collage holds: three of each of its systems' best sellers, taken
+## in turn (every system's first, then every second…).
+const COLLAGE_MAX := 9
+const PAPER := Color("#1a1511")
 
 const PANEL := Rect2(70, 68, 1780, 940)
 const PHOTO := Rect2(640, 250, 660, 430)
@@ -57,8 +53,8 @@ const REGIONS := { "JP": "Japan", "NA": "North America", "EU": "Europe", "UK": "
 
 ## Cyber's own notes on the systems' pictures: `{ name: { logoDark, hues… } }`.
 static var _art_info := {}
-## Each system's machine (its photo), decoded once, small: `{ name: Image }`.
-static var _machines := {}
+## Best sellers' pictures, decoded once, small: `{ "system/n": Image }` (null where none).
+static var _sellers := {}
 
 var _mono: FontVariation
 var _mono_wide: FontVariation
@@ -80,7 +76,7 @@ var _fog: Control
 var _hints: Control
 var _home: Control
 var _row: Control
-var _bays: Array[Control] = []
+var _posters: Array[Control] = []
 var _system: Control
 var _shelf: Shelf
 var _baking: Array[int] = []
@@ -152,11 +148,10 @@ func _label(font: Font, font_size: int, colour: Color) -> Label:
 # --- What Forma calls ------------------------------------------------------------------------
 
 func warm_up(groups: Array, _games_sample: Array) -> void:
-	var names := []
+	var wanted := []
 	for item: Dictionary in groups:
-		for s: Dictionary in _machines_of(str(item.get("key", ""))):
-			names.append(str(s.get("name", "")))
-	await _decode_machines(names)
+		wanted.append_array(_collage_of(str(item.get("key", ""))))
+	await _decode_sellers(wanted)
 
 
 func show_screen(which: String) -> void:
@@ -176,25 +171,24 @@ func show_groups(items: Array, group_by: String) -> void:
 	_group_by = group_by
 	_selected = 0
 	_first = 0
-	for bay in _bays:
-		bay.queue_free()
-	_bays.clear()
+	for poster in _posters:
+		poster.queue_free()
+	_posters.clear()
 	if group_by == "system":
 		return
 	var keys := items.map(func(item: Dictionary) -> String: return str(item.get("key", "")) if group_by == "hardware" else "")
-	var names := []
+	var wanted := []
 	for i in items.size():
-		var bay := _bay(items[i], keys[i])
-		bay.position = Vector2(i * (BAY.x + BAY_GAP), 0)
-		_row.add_child(bay)
-		_bays.append(bay)
-		for s: Dictionary in _machines_of(keys[i]):
-			names.append(str(s.get("name", "")))
-	_row.position = Vector2(BAYS_LEFT, BAYS_TOP)
-	await _decode_machines(names)
-	for i in mini(_bays.size(), keys.size()):
-		if is_instance_valid(_bays[i]):
-			_stand_machines(_bays[i], keys[i])
+		var poster := _poster(items[i], keys[i])
+		poster.position = Vector2(i * (POSTER.x + POSTER_GAP), 0)
+		_row.add_child(poster)
+		_posters.append(poster)
+		wanted.append_array(_collage_of(keys[i]))
+	_row.position = Vector2(POSTERS_LEFT, POSTERS_TOP)
+	await _decode_sellers(wanted)
+	for i in mini(_posters.size(), keys.size()):
+		if is_instance_valid(_posters[i]):
+			_fill_collage(_posters[i], keys[i])
 
 
 func select_group(index: int, animate: bool) -> void:
@@ -203,16 +197,16 @@ func select_group(index: int, animate: bool) -> void:
 	if _group_by == "system":
 		_show_system(_items[index] if index < _items.size() else {}, animate)
 		return
-	if before < _bays.size() and before != index:
-		_light(_bays[before], false, animate)
-	if index < _bays.size():
-		_light(_bays[index], true, animate)
-	# Three compartments show; the cabinet moves only when the selection would leave them.
+	if before < _posters.size() and before != index:
+		_light(_posters[before], false, animate)
+	if index < _posters.size():
+		_light(_posters[index], true, animate)
+	# Three posters show; the wall moves only when the selection would leave them.
 	if index < _first:
 		_first = index
 	elif index > _first + 2:
 		_first = index - 2
-	var x := BAYS_LEFT - _first * (BAY.x + BAY_GAP)
+	var x := POSTERS_LEFT - _first * (POSTER.x + POSTER_GAP)
 	if animate:
 		create_tween().tween_property(_row, "position:x", x, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	else:
@@ -361,10 +355,10 @@ func _crumb(text: String, current: bool, first: bool) -> Control:
 	return crumb
 
 
-# --- The cabinet: a compartment for each kind of system ----------------------------------------
+# --- The wall: a poster for each kind of system ------------------------------------------------
 
 ## The systems of a kind with games, most games first.
-func _machines_of(kind: String) -> Array:
+func _systems_of(kind: String) -> Array:
 	if kind == "":
 		return []
 	var out := systems_of_kind(kind).duplicate()
@@ -372,228 +366,182 @@ func _machines_of(kind: String) -> Array:
 	return out
 
 
-func _bay(item: Dictionary, key: String) -> Control:
-	var bay := Control.new()
-	bay.size = BAY
-	bay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The frame: dark wood, lighter at its inner edge.
-	var frame := Panel.new()
-	frame.size = BAY
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var wood := StyleBoxFlat.new()
-	wood.bg_color = FELT
-	wood.border_color = WOOD
-	wood.set_border_width_all(int(FRAME))
-	wood.set_corner_radius_all(8)
-	wood.shadow_color = Color(0, 0, 0, 0.6)
-	wood.shadow_size = 18
-	wood.shadow_offset = Vector2(0, 10)
-	frame.add_theme_stylebox_override("panel", wood)
-	bay.add_child(frame)
-	var inside := Rect2(FRAME, FRAME, BAY.x - FRAME * 2, BAY.y - FRAME * 2)
-	bay.add_child(_gradient_rect(inside, [Color("#251c15"), Color("#0e0b09")], false))
-	var rim := Panel.new()
-	rim.position = inside.position
-	rim.size = inside.size
-	rim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var edge := StyleBoxFlat.new()
-	edge.draw_center = false
-	edge.border_color = WOOD_LIGHT
-	edge.set_border_width_all(2)
-	rim.add_theme_stylebox_override("panel", edge)
-	bay.add_child(rim)
-	# The light inside, from the top: on when it is selected.
-	var lamp := _gradient_rect(Rect2(inside.position.x - 60, inside.position.y - 260, inside.size.x + 120, 760),
-		[Color(1.0, 0.85, 0.6, 0.3), Color(1.0, 0.85, 0.6, 0.0)], true)
-	lamp.name = "Lamp"
-	bay.add_child(lamp)
-	var machines := Control.new()
-	machines.name = "Machines"
-	machines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bay.add_child(machines)
-	var systems_here := _machines_of(key)
-	for top in _shelf_tops(systems_here.size()):
-		bay.add_child(_plank(Rect2(inside.position.x, top, inside.size.x, 14)))
-	if systems_here.is_empty():
-		# A group of games, not of machines (a genre, a year…): its count, large.
-		var count := _label(_sans_bold, 96, Color(FG, 0.85))
+## A kind's collage: its systems' best sellers (`system/n`), every system's first, then every
+## second, then every third, as many as the collage holds.
+func _collage_of(kind: String) -> Array:
+	var out := []
+	var systems_here := _systems_of(kind)
+	for n in range(1, 4):
+		for s: Dictionary in systems_here:
+			if out.size() == COLLAGE_MAX:
+				return out
+			var name := str(s.get("name", ""))
+			if FileAccess.file_exists(DIR + "systems/%s/bestsellers/%d.webp" % [name, n]):
+				out.append("%s/%d" % [name, n])
+	return out
+
+
+func _poster(item: Dictionary, key: String) -> Control:
+	var poster := Control.new()
+	poster.size = POSTER
+	poster.pivot_offset = POSTER / 2
+	poster.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The paper, a shadow under it.
+	var sheet := Panel.new()
+	sheet.size = POSTER
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = PAPER
+	paper.set_corner_radius_all(6)
+	paper.shadow_color = Color(0, 0, 0, 0.6)
+	paper.shadow_size = 22
+	paper.shadow_offset = Vector2(0, 12)
+	sheet.add_theme_stylebox_override("panel", paper)
+	poster.add_child(sheet)
+	# The collage on a dark ground, its pictures added once decoded; fading into the words.
+	var collage := Control.new()
+	collage.name = "Collage"
+	collage.position = COLLAGE.position
+	collage.size = COLLAGE.size
+	collage.clip_contents = true
+	collage.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	collage.add_child(_gradient_rect(Rect2(Vector2.ZERO, COLLAGE.size), [Color("#2a2119"), Color("#120e0b")], true))
+	poster.add_child(collage)
+	if key == "":
+		# A group of games, not of systems (a genre, a year…): its count, large.
+		var count := _label(_sans_bold, 110, Color(FG, 0.85))
 		count.text = number(int(item.get("gameCount", 0)))
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		count.position = Vector2(0, 300)
-		count.size = Vector2(BAY.x, 120)
-		bay.add_child(count)
-	# The brass plate: what the compartment holds.
-	var plate := Panel.new()
-	plate.position = PLATE.position
-	plate.size = PLATE.size
-	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var brass := StyleBoxFlat.new()
-	brass.bg_color = Color("#c79d52")
-	brass.border_color = Color("#f2d38f")
-	brass.set_border_width_all(2)
-	brass.set_corner_radius_all(4)
-	brass.shadow_color = Color(0, 0, 0, 0.5)
-	brass.shadow_size = 6
-	brass.shadow_offset = Vector2(0, 3)
-	plate.add_theme_stylebox_override("panel", brass)
-	plate.add_child(_gradient_rect(Rect2(2, 2, PLATE.size.x - 4, PLATE.size.y - 4), [Color(1, 1, 1, 0.22), Color(0, 0, 0, 0.12)], false))
-	for corner in [Vector2(12, 12), Vector2(PLATE.size.x - 12, 12), Vector2(12, PLATE.size.y - 12), Vector2(PLATE.size.x - 12, PLATE.size.y - 12)]:
-		var screw := _gradient_rect(Rect2(corner - Vector2(5, 5), Vector2(10, 10)), [Color("#8a6a33"), Color("#5a431e")], true)
-		plate.add_child(screw)
-	var ink := Color("#2b1d0c")
-	var title := _label(_spaced(_sans_bold, 3), 30, ink)
+		count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		count.size = COLLAGE.size
+		collage.add_child(count)
+	poster.add_child(_gradient_rect(Rect2(COLLAGE.position.x, COLLAGE.end.y - 140, COLLAGE.size.x, 140), [Color(PAPER, 0.0), PAPER], false))
+	# Its name, what it holds, its systems' logos.
+	var title := _label(_spaced(_sans_bold, 4), 40, FG)
+	title.name = "Title"
 	title.text = item_name(item).to_upper()
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.position = Vector2(20, 10)
-	title.size = Vector2(PLATE.size.x - 40, 40)
+	title.position = Vector2(30, COLLAGE.end.y + 8)
+	title.size = Vector2(POSTER.x - 60, 52)
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	plate.add_child(title)
+	poster.add_child(title)
+	var rule := ColorRect.new()
+	rule.color = Color(BRASS, 0.6)
+	rule.position = Vector2(32, COLLAGE.end.y + 66)
+	rule.size = Vector2(70, 3)
+	poster.add_child(rule)
+	var tagline := _label(_sans, 20, SOFT)
+	tagline.text = KINDS.get(key, "")
+	tagline.position = Vector2(30, COLLAGE.end.y + 82)
+	poster.add_child(tagline)
+	var systems_here := _systems_of(key)
 	var counts: Array[String] = []
 	if not systems_here.is_empty():
 		counts.append("1 system" if systems_here.size() == 1 else "%d systems" % systems_here.size())
 	var games := int(item.get("gameCount", 0))
 	counts.append("1 game" if games == 1 else "%s games" % number(games))
-	var held := _label(_sans, 19, Color(ink, 0.85))
-	held.text = "  ·  ".join(counts)
-	held.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	held.position = Vector2(20, 52)
-	held.size = Vector2(PLATE.size.x - 40, 28)
-	plate.add_child(held)
-	bay.add_child(plate)
-	var tagline := _label(_sans, 19, SOFT)
-	tagline.name = "Tagline"
-	tagline.text = KINDS.get(key, "")
-	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tagline.position = Vector2(0, BAY.y + 14)
-	tagline.size = Vector2(BAY.x, 28)
-	bay.add_child(tagline)
-	# Glass over it, a sheen across.
-	var glass := Polygon2D.new()
-	glass.polygon = PackedVector2Array([Vector2(inside.position.x + 40, inside.position.y), Vector2(inside.position.x + 170, inside.position.y),
-		Vector2(inside.position.x + 30, inside.end.y), Vector2(inside.position.x - 100, inside.end.y)])
-	glass.color = Color(1, 1, 1, 0.035)
-	var clip := Control.new()
-	clip.position = Vector2.ZERO
-	clip.size = BAY
-	clip.clip_contents = true
-	clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clip.add_child(glass)
-	bay.add_child(clip)
-	_light(bay, false, false)
-	return bay
+	var held := _label(_mono, 19, BRASS)
+	held.text = "  ·  ".join(counts).to_upper()
+	held.position = Vector2(30, COLLAGE.end.y + 118)
+	poster.add_child(held)
+	poster.add_child(_logo_row(systems_here, Rect2(30, POSTER.y - 56, POSTER.x - 60, 30)))
+	# Its edge: brass when lit.
+	var edge := Panel.new()
+	edge.name = "Edge"
+	edge.size = POSTER
+	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var line := StyleBoxFlat.new()
+	line.draw_center = false
+	line.border_color = BRASS
+	line.set_border_width_all(3)
+	line.set_corner_radius_all(6)
+	line.shadow_color = Color(BRASS, 0.35)
+	line.shadow_size = 16
+	edge.add_theme_stylebox_override("panel", line)
+	poster.add_child(edge)
+	_light(poster, false, false)
+	return poster
 
 
-## The tops of the shelves `count` machines stand on, spread down the compartment's room.
-static func _shelf_tops(count: int) -> Array:
-	var shelves := mini(SHELF_MAX, ceili(count / float(PER_SHELF)))
-	var tops := []
-	var step := ROOM.size.y / maxf(1, shelves)
-	for n in shelves:
-		tops.append(ROOM.position.y + step * (n + 1) - 24)
-	return tops
+## The collage laid: its pictures in a grid as many as it has (one large, two, a 2×2, up to 3×3),
+## each tilted a little, as pinned up by hand.
+func _fill_collage(poster: Control, key: String) -> void:
+	var collage := poster.get_node("Collage") as Control
+	var pictures := []
+	for wanted: String in _collage_of(key):
+		if _sellers.get(wanted) != null:
+			pictures.append(_sellers[wanted])
+	var count := pictures.size()
+	if count == 0:
+		return
+	var across := 1 if count == 1 else (2 if count <= 4 else 3)
+	var down := ceili(count / float(across))
+	var cell := Vector2(COLLAGE.size.x / across, (COLLAGE.size.y - 40) / down)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	for n in count:
+		var image: Image = pictures[n]
+		var texture := ImageTexture.create_from_image(image)
+		var room := cell * 0.86
+		var fit := minf(room.x / image.get_width(), room.y / image.get_height())
+		var shown := Vector2(image.get_width(), image.get_height()) * fit
+		var row := n / across
+		# A last row not full: its pictures in the middle.
+		var in_row := mini(across, count - row * across)
+		var x := (COLLAGE.size.x - in_row * cell.x) / 2.0 + (n % across) * cell.x
+		var picture := _picture(texture, Rect2(Vector2(x, row * cell.y + 12) + (cell - shown) / 2.0, shown))
+		picture.pivot_offset = shown / 2.0
+		picture.rotation_degrees = rng.randf_range(-5.0, 5.0)
+		collage.add_child(picture)
 
 
-## How big a machine stands, `count` of them in the compartment: bigger when it holds few.
-static func _slot(count: int) -> Vector2:
-	var shelves := maxi(1, mini(SHELF_MAX, ceili(count / float(PER_SHELF))))
-	var across := clampi(count, 1, PER_SHELF)
-	return Vector2(minf(ROOM.size.x / across - 16, 380), minf(ROOM.size.y / shelves - 60, 250))
-
-
-## A shelf across the compartment at `rect`: a wooden board, its front edge lit, a shadow under.
-func _plank(rect: Rect2) -> Control:
-	var plank := Control.new()
-	plank.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	plank.position = rect.position
-	plank.add_child(_gradient_rect(Rect2(0, 0, rect.size.x, rect.size.y), [WOOD_LIGHT, WOOD], false))
-	plank.add_child(_gradient_rect(Rect2(0, rect.size.y, rect.size.x, 22), [Color(0, 0, 0, 0.55), Color(0, 0, 0, 0.0)], false))
-	return plank
-
-
-## A compartment lit (selected) or not: its light on, the rest of it bright; dimmed behind glass.
-func _light(bay: Control, on: bool, animate: bool) -> void:
-	var lamp := bay.get_node("Lamp") as CanvasItem
-	var shade := Color.WHITE if on else Color(0.5, 0.48, 0.46)
+## A poster lit (selected): lifted, its edge brass; the others dimmed.
+func _light(poster: Control, on: bool, animate: bool) -> void:
+	var shade := Color.WHITE if on else Color(0.5, 0.47, 0.44)
+	var lift := Vector2.ONE * (1.03 if on else 0.97)
+	var edge := poster.get_node("Edge") as CanvasItem
 	if animate:
-		var tween := create_tween().set_parallel()
-		tween.tween_property(bay, "modulate", shade, 0.18)
-		tween.tween_property(lamp, "modulate:a", 1.0 if on else 0.0, 0.18)
+		var tween := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_property(poster, "modulate", shade, 0.2)
+		tween.tween_property(poster, "scale", lift, 0.2)
+		tween.tween_property(edge, "modulate:a", 1.0 if on else 0.0, 0.2)
 	else:
-		bay.modulate = shade
-		lamp.modulate.a = 1.0 if on else 0.0
-	(bay.get_node("Tagline") as CanvasItem).visible = on
+		poster.modulate = shade
+		poster.scale = lift
+		edge.modulate.a = 1.0 if on else 0.0
 
 
-## The machines decoded for `names` not decoded yet, on a worker: pictures are slow on a Pi.
-func _decode_machines(names: Array) -> void:
-	var wanted := []
-	for name in names:
-		if not _machines.has(name) and not name in wanted:
-			wanted.append(name)
-	if wanted.is_empty():
+## The best sellers' pictures `wanted` (`system/n`) not decoded yet, on a worker: slow on a Pi.
+func _decode_sellers(wanted: Array) -> void:
+	var missing := []
+	for one in wanted:
+		if not _sellers.has(one) and not one in missing:
+			missing.append(one)
+	if missing.is_empty():
 		return
 	var made := {}
 	var work := func() -> void:
-		for name: String in wanted:
-			made[name] = _read_machine(name)
+		for one: String in missing:
+			made[one] = _read_seller(one)
 	var task := WorkerThreadPool.add_task(work)
 	_baking.append(task)
 	while not WorkerThreadPool.is_task_completed(task):
 		await get_tree().process_frame
 	WorkerThreadPool.wait_for_task_completion(task)
 	_baking.erase(task)
-	_machines.merge(made)
+	_sellers.merge(made)
 
 
-## On a worker: a system's photo, made as small as a shelf shows it; null where there is none.
-static func _read_machine(name: String) -> Image:
-	var path := DIR + "systems/%s/photo.webp" % name
-	if not FileAccess.file_exists(path):
-		return null
+## On a worker: a best seller's picture (`system/n`), made as small as a collage shows it.
+static func _read_seller(one: String) -> Image:
+	var path := DIR + "systems/%s/bestsellers/%s.webp" % [one.get_slice("/", 0), one.get_slice("/", 1)]
 	var image := Image.new()
 	if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
 		return null
-	var scale := minf(1.0, minf(440.0 / image.get_width(), 300.0 / image.get_height()))
+	var scale := minf(1.0, 420.0 / maxf(image.get_width(), image.get_height()))
 	if scale < 1.0:
 		image.resize(maxi(1, int(image.get_width() * scale)), maxi(1, int(image.get_height() * scale)), Image.INTERPOLATE_LANCZOS)
 	return image
-
-
-## A compartment's machines on its shelves, most games first, three a shelf, each standing on
-## its shelf; its logo where there is no photo.
-func _stand_machines(bay: Control, key: String) -> void:
-	var machines := bay.get_node("Machines") as Control
-	for old in machines.get_children():
-		old.queue_free()
-	var systems_here := _machines_of(key)
-	var tops := _shelf_tops(systems_here.size())
-	var slot := _slot(systems_here.size())
-	var most := SHELF_MAX * PER_SHELF
-	for n in mini(systems_here.size(), most):
-		var s: Dictionary = systems_here[n]
-		var name := str(s.get("name", ""))
-		var shelf := n / PER_SHELF
-		var on_shelf := mini(PER_SHELF, systems_here.size() - shelf * PER_SHELF)
-		var slot_x := ROOM.position.x + (ROOM.size.x - on_shelf * slot.x) / 2.0 + (n % PER_SHELF) * slot.x
-		var floor_y: float = tops[shelf]
-		var image: Image = _machines.get(name)
-		var texture: Texture2D = ImageTexture.create_from_image(image) if image != null else _system_image(name, "logo-small.webp", true)
-		if texture == null:
-			continue
-		var fit := minf((slot.x - 14) / texture.get_width(), (slot.y - 20) / texture.get_height())
-		var shown := Vector2(texture.get_width(), texture.get_height()) * fit
-		if image == null:
-			# A logo stands smaller, as a card on the shelf.
-			shown *= 0.7
-		machines.add_child(_picture(texture, Rect2(Vector2(slot_x + (slot.x - shown.x) / 2.0, floor_y - shown.y + 2), shown)))
-	if systems_here.size() > most:
-		var more := _label(_mono_wide, 14, SOFT)
-		more.text = "+ %d MORE" % (systems_here.size() - most)
-		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		more.position = Vector2(ROOM.position.x, tops[-1] + 20)
-		more.size = Vector2(ROOM.size.x - 16, 20)
-		machines.add_child(more)
 
 
 ## A font with `spacing` between its letters.
@@ -602,6 +550,32 @@ func _spaced(font: Font, spacing: int) -> Font:
 	variation.base_font = font
 	variation.spacing_glyph = spacing
 	return variation
+
+
+## The systems' small logos in a row, most games first, as many as fit.
+func _logo_row(systems_here: Array, area: Rect2) -> Control:
+	var row := HBoxContainer.new()
+	row.position = area.position
+	row.size = area.size
+	row.clip_contents = true
+	row.add_theme_constant_override("separation", 22)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sorted := systems_here.duplicate()
+	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.get("games", 0) > b.get("games", 0))
+	var used := 0.0
+	for s: Dictionary in sorted:
+		var texture := _system_image(str(s.get("name", "")), "logo-small.webp", true)
+		if texture == null:
+			continue
+		var width := area.size.y * texture.get_width() / float(texture.get_height())
+		width = minf(width, 150)
+		if used + width > area.size.x:
+			break
+		used += width + 22
+		var logo := _picture(texture, Rect2(Vector2.ZERO, Vector2(width, area.size.y)))
+		logo.custom_minimum_size = logo.size
+		row.add_child(logo)
+	return row
 
 
 ## `texture` fitted into `rect`, its shape kept. (Godot keeps a size set before the stretch.)
