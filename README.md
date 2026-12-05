@@ -13,8 +13,6 @@ keeps one.
   brass, its pile dim behind everything like a game's fan art; left and right go along.
 - **A system** as a game: its label, its best sellers where the case is, the machine where the
   footage is, its story under it, and its dossier (hardware, life, figures, a fact).
-- **A system:** a page of what it is: its logo, its life (launch to last made), its hardware, a
-  photo of the machine, its best sellers, a fact.
 - **Its games:** while the selection moves, a shelf of spines (each game's own spine picture,
   at its own shape), with a TV of the console's day showing it. Then the game under a grading
   label (its grade out of 5), in bays: its box in 3D turned face by face (front, spine, back,
