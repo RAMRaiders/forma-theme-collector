@@ -1,0 +1,11 @@
+{
+  "name": "forma-theme-collector",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "piles": "node scripts/build-piles.mjs"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.5"
+  }
+}
