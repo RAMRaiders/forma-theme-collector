@@ -1,12 +1,14 @@
 # Collector: a Forma theme for a retro collection, kept as a collector keeps one.
 #
-# - Home: a table, a pile on it for each kind of system (consoles, handhelds, computers…): the
-#   best sellers of its best-selling systems (their cartridges, discs and tapes) heaped as
-#   arranged once (art/piles/, made by scripts/build-piles.mjs: the same whoever's library), a
-#   paper label beside it saying what it is and what the player has of it. The one selected is
-#   under the lamp, the others in its shadow; left and right go along the table.
-# - A system: a page of what it is (its logo, its life, its hardware, a photo, its best sellers,
-#   a fact), with the pictures and facts of each system Cyber keeps (packed with the theme).
+# Every page is built like a game's: a label on top, bays under it, each named (▸ CASE…), a
+# dossier of sections on the right, dark and brass.
+# - Home: the collection's label, then a card for each kind of system (consoles, handhelds,
+#   computers…): the best sellers of its best-selling systems heaped as arranged once
+#   (art/piles/, made by scripts/build-piles.mjs: the same whoever's library), and what the
+#   player has of it. The one selected is ringed in brass, its pile dim behind everything.
+# - A system: its label, its best sellers where a game's case is, the machine where its footage
+#   is, what it was under it, and its dossier (hardware, life, figures, a fact), from the
+#   pictures and facts of each system Cyber keeps (packed with the theme).
 # - A system's games: the shelf of spines, then each game graded and catalogued (shelf.gd).
 #
 # Everything is drawn once and kept: the piles' pictures decoded on a worker the first time
@@ -18,47 +20,35 @@ const BG := Color("#0b0907")
 const FG := Color("#efe6d2")
 const MUTED := Color("#9a8c76")
 const SOFT := Color("#c9bba3")
-## A 70s palette: teal, mustard, coral, red and brown, on cream. The home and the systems' pages
-## are drawn in it; the games' (dark) pages take its mustard and coral for their accents.
-const TEAL := Color("#68c7c1")
-const MUSTARD := Color("#faca78")
-const CORAL := Color("#f57f5b")
-const RED := Color("#dd5341")
-const BROWN := Color("#794a3a")
-const CREAM := Color("#f8eacd")
-const BRASS := MUSTARD
-const AMBER := CORAL
+const BRASS := Color("#e0b866")
+const AMBER := Color("#e6a24c")
 const NEON := BRASS
+## The games' view's slabs: dark, a little see-through, a thin brass edge.
+const SLAB := Color(0.075, 0.058, 0.044, 0.9)
 
-## Forma's kinds (Batocera's hardware words, and virtual and educational consoles): each one's
-## label colour, from the sunset, and what its label says under its name.
+## Forma's kinds (Batocera's hardware words, and virtual and educational consoles): what each
+## one's card says under its name.
 const KINDS := {
-	"console": [CORAL, "Plugged into the living-room TV"],
-	"portable": [TEAL, "Batteries included"],
-	"computer": [MUSTARD, "Keyboards, tapes and floppies"],
-	"arcade": [RED, "Insert coin"],
-	"virtual": [TEAL, "Consoles that never needed a factory"],
-	"educational": [MUSTARD, "Learning machines"],
-	"port": [CORAL, "Classics rebuilt to run natively"],
-	"library": [BROWN, "Runtimes for the games made with them"],
-	"system": [TEAL, "Settings and helpers"],
+	"console": "Plugged into the living-room TV",
+	"portable": "Batteries included",
+	"computer": "Keyboards, tapes and floppies",
+	"arcade": "Insert coin",
+	"virtual": "Consoles that never needed a factory",
+	"educational": "Learning machines",
+	"port": "Classics rebuilt to run natively",
+	"library": "Runtimes for the games made with them",
+	"system": "Settings and helpers",
 }
-const OTHER := [MUSTARD, ""]
 
-## The light screens' ink: the sunset's brown, deeper for words.
-const INK := Color("#4f2c20")
-const INK_SOFT := Color("#8a5a48")
-
-## A pile's place on the table, three in sight; the heap in it, its label under the heap.
-const PILE := Vector2(580, 860)
-const PILE_GAP := 20.0
-const PILES_LEFT := 60.0
-const PILES_TOP := 90.0
-const HEAP := Rect2(20, 20, 540, 560)
-const TAG := Rect2(110, 640, 360, 118)
-
-const PANEL := Rect2(70, 68, 1780, 940)
-const PHOTO := Rect2(640, 250, 660, 430)
+## The games' view's places (shelf.gd): the label on top, the bays under it.
+const LABEL := Rect2(60, 58, 1800, 124)
+const TOP := 201.0
+const BOTTOM := 1000.0
+## A kind's card, three in sight in the home's bay; its pile in it.
+const PILE := Vector2(586, 768)
+const PILE_GAP := 21.0
+const PILES := Vector2(60, TOP + 31)
+const HEAP := Rect2(23, 18, 540, 560)
 
 const Shelf := preload("res://themes/collector/shelf.gd")
 
@@ -78,9 +68,6 @@ var _sans_bold: Font
 var _inter: Font
 
 var _screen := ""
-## The trail and the hints last shown: drawn again in the home's light, or the pages' dark.
-var _trail_labels: Array = []
-var _hints_shown: Array = []
 var _items: Array = []
 var _group_by := ""
 var _selected := 0
@@ -93,6 +80,8 @@ var _fog: Control
 var _hints: Control
 var _home: Control
 var _row: Control
+var _ambient: Control
+var _home_label: Control
 var _piles: Array[Control] = []
 var _system: Control
 var _shelf: Shelf
@@ -113,13 +102,22 @@ func _ready() -> void:
 	_backdrop = _holed_backdrop()
 	add_child(_backdrop)
 	_home = Control.new()
-	# Cream, warmer towards its edges.
-	_home.add_child(Wall.new())
-	_home.add_child(_gradient_rect(Rect2(-480, -300, 2880, 1680), [Color(CREAM, 0.0), Color(CORAL, 0.18)], true))
+	# The selected kind's pile, dim behind everything, as a game's fan art.
+	_ambient = Control.new()
+	_ambient.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home.add_child(_ambient)
+	_home_label = Control.new()
+	_home.add_child(_home_label)
+	# The cards' row, cut at the bay's edges (room left for the selected one's glow).
+	var bay := Control.new()
+	bay.clip_contents = true
+	bay.position = Vector2(PILES.x - 30, PILES.y - 30)
+	bay.size = Vector2(1800 + 60, PILE.y + 60)
+	bay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_home.add_child(bay)
 	_row = Control.new()
-	_home.add_child(_row)
+	bay.add_child(_row)
 	_system = Control.new()
-	_system.add_child(Wall.new())
 	_shelf = Shelf.new(self)
 	for screen in [_home, _system, _shelf]:
 		screen.visible = false
@@ -175,8 +173,7 @@ func show_screen(which: String) -> void:
 	_system.visible = which == "groups" and _group_by == "system"
 	_shelf.visible = which == "games"
 	_trail.visible = which != ""
-	_fog.visible = which != "" and not _on_home()
-	_dress_chrome()
+	_fog.visible = which != ""
 	if _hints:
 		_hints.visible = which != ""
 	_backdrop.visible = which != ""
@@ -190,21 +187,24 @@ func show_groups(items: Array, group_by: String) -> void:
 	for pile in _piles:
 		pile.queue_free()
 	_piles.clear()
-	_fog.visible = _screen != "" and not _on_home()
-	_dress_chrome()
+	for old in _home_label.get_children():
+		old.queue_free()
 	if group_by == "system":
 		return
 	var keys := items.map(func(item: Dictionary) -> String: return str(item.get("key", "")) if group_by == "hardware" else "")
+	_fill_home_label(items, keys)
+	_home_label.add_child(_shelf._bay("Collection", Rect2(60, TOP, 1800, BOTTOM - TOP)))
 	for i in items.size():
 		var pile := _pile(items[i], keys[i])
 		pile.position = Vector2(i * (PILE.x + PILE_GAP), 0)
 		_row.add_child(pile)
 		_piles.append(pile)
-	_row.position = Vector2(PILES_LEFT, PILES_TOP)
+	_row.position = Vector2(30, 30)
 	await _decode_piles(keys)
 	for i in mini(_piles.size(), keys.size()):
 		if is_instance_valid(_piles[i]) and _pile_pictures.get(keys[i]) != null:
 			(_piles[i].get_node("Heap") as TextureRect).texture = ImageTexture.create_from_image(_pile_pictures[keys[i]])
+	_ambient_for(_selected, false)
 
 
 func select_group(index: int, animate: bool) -> void:
@@ -217,12 +217,14 @@ func select_group(index: int, animate: bool) -> void:
 		_light(_piles[before], false, animate)
 	if index < _piles.size():
 		_light(_piles[index], true, animate)
+	if before != index or not animate:
+		_ambient_for(index, animate)
 	# Three piles show; the table moves only when the selection would leave them.
 	if index < _first:
 		_first = index
 	elif index > _first + 2:
 		_first = index - 2
-	var x := PILES_LEFT - _first * (PILE.x + PILE_GAP)
+	var x := 30.0 - _first * (PILE.x + PILE_GAP)
 	if animate:
 		create_tween().tween_property(_row, "position:x", x, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
@@ -269,28 +271,14 @@ func rest(on: bool) -> void:
 func show_hints(hints: Array) -> bool:
 	if _hints == null:
 		return false
-	_hints_shown = hints
-	var home := _on_home()
 	_hints.font = _sans
 	_hints.font_size = 20
-	_hints.words = INK_SOFT if home else MUTED
-	_hints.key_words = INK if home else FG
-	_hints.key_fill = Color(BROWN, 0.14) if home else Color("#2a2018")
-	_hints.lit = CORAL
+	_hints.words = MUTED
+	_hints.key_words = FG
+	_hints.key_fill = Color("#2a2018")
+	_hints.lit = BRASS
 	_hints.show_hints(hints)
 	return true
-
-
-## On a light screen: the home, or a system's page.
-func _on_home() -> bool:
-	return _screen == "groups"
-
-
-## The trail and the hints drawn again in the light of the screen now showing.
-func _dress_chrome() -> void:
-	show_trail(_trail_labels)
-	if _hints != null and not _hints_shown.is_empty():
-		show_hints(_hints_shown)
 
 
 func video_shown(on: bool) -> void:
@@ -307,7 +295,6 @@ func show_message(text: String) -> void:
 
 
 func show_trail(labels: Array) -> void:
-	_trail_labels = labels
 	for crumb in _trail.get_children():
 		crumb.queue_free()
 	var steps := labels if not labels.is_empty() else ["Collection"]
@@ -317,10 +304,6 @@ func show_trail(labels: Array) -> void:
 
 func suggested_view() -> String:
 	return "kind-system"
-
-
-func status_ink() -> Color:
-	return BROWN if _on_home() else super.status_ink()
 
 
 func status_corner() -> Vector2:
@@ -379,13 +362,9 @@ class Crumb extends Control:
 
 func _crumb(text: String, current: bool, first: bool) -> Control:
 	var crumb := Crumb.new()
-	var home := _on_home()
-	if home:
-		crumb.fill = MUSTARD if current else Color("#efd9b4")
-	else:
-		crumb.fill = Color("#3a2a20") if current else Color("#16120e")
+	crumb.fill = Color("#3a2a17") if current else Color("#16120e")
 	crumb.first = first
-	var label := _label(_mono_wide, 17, (INK if current else INK_SOFT) if home else (BRASS if current else MUTED))
+	var label := _label(_mono_wide, 17, BRASS if current else MUTED)
 	label.text = text.to_upper()
 	label.position = Vector2(20 if first else 30, 6)
 	crumb.add_child(label)
@@ -396,138 +375,178 @@ func _crumb(text: String, current: bool, first: bool) -> Control:
 
 # --- The table: a pile for each kind of system -------------------------------------------------
 
-## The light screens' wall: plain cream, drawn once.
-class Wall extends Control:
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		size = Vector2(1920, 1080)
+## The collection's label, as a game's: what it is, what it holds; its games, large, right.
+func _fill_home_label(items: Array, keys: Array) -> void:
+	var games := 0
+	var systems_here := 0
+	for i in items.size():
+		games += int(items[i].get("gameCount", 0))
+		if keys[i] != "":
+			systems_here += systems_of_kind(keys[i]).size()
+	var slab := _slab(LABEL)
+	_home_label.add_child(slab)
+	var name := _label(_spaced(_sans_bold, 2), 24, FG)
+	name.text = "THE COLLECTION"
+	name.position = Vector2(40, 12)
+	slab.add_child(name)
+	var held: Array[String] = ["1 kind" if items.size() == 1 else "%d kinds" % items.size()]
+	if systems_here > 0:
+		held.append("1 system" if systems_here == 1 else "%d systems" % systems_here)
+	var line := _label(_sans, 17, SOFT)
+	line.text = " · ".join(held)
+	line.position = Vector2(40, 52)
+	slab.add_child(line)
+	var note := _label(_sans, 15, MUTED)
+	note.text = "Kept as a collector keeps one: each kind on its pile, each game graded"
+	note.position = Vector2(40, 80)
+	slab.add_child(note)
+	slab.add_child(_seal(number(games), "GAMES ON THE SHELVES"))
 
-	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), CREAM)
+
+## A slab as the games' view's label: dark, see-through a little, its edge brass.
+func _slab(rect: Rect2) -> Panel:
+	var slab := Panel.new()
+	slab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slab.position = rect.position
+	slab.size = rect.size
+	var style := StyleBoxFlat.new()
+	style.bg_color = SLAB
+	style.border_color = Color(NEON, 0.25)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(6)
+	slab.add_theme_stylebox_override("panel", style)
+	return slab
 
 
+## A label's figure, right: large in brass, a word under it (as a game's grade).
+func _seal(figure: String, word: String) -> Control:
+	var seal := VBoxContainer.new()
+	seal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	seal.alignment = BoxContainer.ALIGNMENT_CENTER
+	seal.add_theme_constant_override("separation", 2)
+	seal.position = Vector2(LABEL.size.x - 420, 10)
+	seal.size = Vector2(400, LABEL.size.y - 20)
+	var big := _label(_mono, 44, NEON)
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	big.text = figure
+	seal.add_child(big)
+	var small := _label(_mono_wide, 14, SOFT)
+	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	small.text = word
+	seal.add_child(small)
+	return seal
+
+
+## A kind's card: its pile, its name, what the player has of it; ringed in brass when selected.
 func _pile(item: Dictionary, key: String) -> Control:
-	var pile := Control.new()
-	pile.size = PILE
-	pile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pile.pivot_offset = Vector2(PILE.x / 2, HEAP.end.y)
-	var kind: Array = KINDS.get(key, OTHER)
-	var card_colour: Color = kind[0]
-	# Words in brown on the light cards, in cream on the dark (red, brown).
-	var words := CREAM if card_colour.get_luminance() < 0.5 else INK
-	# Sunlight on the table where it lies, on when selected.
-	var pool := _gradient_rect(Rect2(-120, -80, PILE.x + 240, PILE.y + 60), [Color(1, 0.96, 0.86, 0.8), Color(1, 0.96, 0.86, 0.0)], true)
-	pool.name = "Pool"
-	pile.add_child(pool)
+	var pile := _slab(Rect2(Vector2.ZERO, PILE))
+	pile.pivot_offset = PILE / 2
 	var heap := _picture(null, HEAP)
 	heap.name = "Heap"
 	heap.pivot_offset = HEAP.size / 2
 	pile.add_child(heap)
 	if key == "":
 		# A group of games, not of systems (a genre, a year…): its count, large.
-		var count := _label(_sans_bold, 110, Color(INK, 0.8))
+		var count := _label(_mono, 110, Color(NEON, 0.85))
 		count.text = number(int(item.get("gameCount", 0)))
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		count.size = HEAP.size
 		heap.add_child(count)
-	# Its label: a pastel card taped beside the pile, a little askew; it hangs from its tape.
-	var tag := Control.new()
-	tag.name = "Tag"
-	tag.position = TAG.position
-	tag.size = TAG.size
-	tag.pivot_offset = Vector2(TAG.size.x / 2, 0)
-	tag.rotation_degrees = -2.5 + float(hash(key) % 5)
-	tag.set_meta("rest", tag.rotation_degrees)
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var card := Panel.new()
-	card.size = TAG.size
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sheet := StyleBoxFlat.new()
-	sheet.bg_color = card_colour
-	sheet.set_corner_radius_all(12)
-	sheet.shadow_color = Color(BROWN, 0.3)
-	sheet.shadow_size = 14
-	sheet.shadow_offset = Vector2(2, 8)
-	card.add_theme_stylebox_override("panel", sheet)
-	tag.add_child(card)
-	var tape := ColorRect.new()
-	tape.color = Color(CREAM, 0.7)
-	tape.size = Vector2(96, 26)
-	tape.position = Vector2((TAG.size.x - 96) / 2, -13)
-	tape.pivot_offset = tape.size / 2
-	tape.rotation_degrees = 3
-	tape.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_child(tape)
-	var title := _label(_spaced(_sans_bold, 3), 30, words)
-	title.text = item_name(item).to_upper()
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.position = Vector2(12, 14)
-	title.size = Vector2(TAG.size.x - 24, 40)
-	title.clip_text = true
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	tag.add_child(title)
+	var name := _label(_spaced(_sans_bold, 3), 26, FG)
+	name.text = item_name(item).to_upper()
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	name.position = Vector2(20, HEAP.end.y + 22)
+	name.size = Vector2(PILE.x - 40, 36)
+	name.clip_text = true
+	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	pile.add_child(name)
 	var rule := ColorRect.new()
-	rule.color = Color(words, 0.4)
-	rule.position = Vector2(40, 60)
-	rule.size = Vector2(TAG.size.x - 80, 1)
-	tag.add_child(rule)
+	rule.color = Color(NEON, 0.25)
+	rule.position = Vector2(60, HEAP.end.y + 70)
+	rule.size = Vector2(PILE.x - 120, 1)
+	pile.add_child(rule)
 	var systems_here := systems_of_kind(key) if key != "" else []
 	var counts: Array[String] = []
 	if not systems_here.is_empty():
-		counts.append("1 system" if systems_here.size() == 1 else "%d systems" % systems_here.size())
+		counts.append("1 SYSTEM" if systems_here.size() == 1 else "%d SYSTEMS" % systems_here.size())
 	var games := int(item.get("gameCount", 0))
-	counts.append("1 game" if games == 1 else "%s games" % number(games))
-	var held := _label(_sans, 19, Color(words, 0.85))
+	counts.append("1 GAME" if games == 1 else "%s GAMES" % number(games))
+	var held := _label(_mono_wide, 15, NEON)
 	held.text = "  ·  ".join(counts)
 	held.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	held.position = Vector2(12, 70)
-	held.size = Vector2(TAG.size.x - 24, 30)
-	tag.add_child(held)
-	pile.add_child(tag)
-	var tagline := _label(_sans, 19, INK_SOFT)
-	tagline.name = "Tagline"
-	tagline.text = kind[1]
+	held.position = Vector2(20, HEAP.end.y + 84)
+	held.size = Vector2(PILE.x - 40, 24)
+	pile.add_child(held)
+	var tagline := _label(_sans, 17, SOFT)
+	tagline.text = KINDS.get(key, "")
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tagline.position = Vector2(0, TAG.end.y + 26)
-	tagline.size = Vector2(PILE.x, 28)
+	tagline.position = Vector2(20, HEAP.end.y + 122)
+	tagline.size = Vector2(PILE.x - 40, 26)
 	pile.add_child(tagline)
+	# The ring, as a selected spine's.
+	var lit := Panel.new()
+	lit.name = "Lit"
+	lit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lit.size = PILE + Vector2(12, 12)
+	lit.position = Vector2(-6, -6)
+	var ring := StyleBoxFlat.new()
+	ring.draw_center = false
+	ring.border_color = NEON
+	ring.set_border_width_all(2)
+	ring.set_corner_radius_all(8)
+	ring.shadow_color = Color(NEON, 0.45)
+	ring.shadow_size = 14
+	lit.add_theme_stylebox_override("panel", ring)
+	pile.add_child(lit)
 	_light(pile, false, false)
 	return pile
 
 
-## A pile picked (selected): in the sun, full size, the others smaller and faded. Picked as the
-## pad moves (`animate`), it hops and settles and its label swings on its tape.
+## A card picked (selected): ringed, bright, its pile hopping as it lands; the others dim.
 func _light(pile: Control, on: bool, animate: bool) -> void:
-	var pool := pile.get_node("Pool") as CanvasItem
-	# Away from the sun: dimmer and duller, but still solid (the rays would show through).
-	var shade := Color.WHITE if on else Color(0.84, 0.78, 0.72)
-	var size := Vector2.ONE * (1.0 if on else 0.88)
-	(pile.get_node("Tagline") as CanvasItem).visible = on
+	var ring := pile.get_node("Lit") as CanvasItem
+	var shade := Color.WHITE if on else Color(0.5, 0.48, 0.45)
+	var size := Vector2.ONE * (1.0 if on else 0.96)
 	if not animate:
 		pile.modulate = shade
 		pile.scale = size
-		pool.modulate.a = 1.0 if on else 0.0
+		ring.modulate.a = 1.0 if on else 0.0
 		return
 	var fade := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	fade.tween_property(pile, "modulate", shade, 0.25)
-	fade.tween_property(pool, "modulate:a", 1.0 if on else 0.0, 0.3)
+	fade.tween_property(ring, "modulate:a", 1.0 if on else 0.0, 0.25)
+	fade.tween_property(pile, "scale", size, 0.35).set_trans(Tween.TRANS_BACK if on else Tween.TRANS_CUBIC)
 	if not on:
-		fade.tween_property(pile, "scale", size, 0.3)
 		return
-	fade.tween_property(pile, "scale", size, 0.45).set_trans(Tween.TRANS_BACK)
 	var heap := pile.get_node("Heap") as Control
 	var hop := create_tween()
-	hop.tween_property(heap, "position:y", HEAP.position.y - 28, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	hop.tween_property(heap, "position:y", HEAP.position.y - 22, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	hop.tween_property(heap, "position:y", HEAP.position.y, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	var wobble := create_tween()
-	wobble.tween_property(heap, "rotation_degrees", -4.0, 0.12).set_trans(Tween.TRANS_QUAD)
+	wobble.tween_property(heap, "rotation_degrees", -3.0, 0.12).set_trans(Tween.TRANS_QUAD)
 	wobble.tween_property(heap, "rotation_degrees", 0.0, 0.8).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-	var tag := pile.get_node("Tag") as Control
-	var rest: float = tag.get_meta("rest", 0.0)
-	var swing := create_tween()
-	swing.tween_property(tag, "rotation_degrees", rest + 9.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	swing.tween_property(tag, "rotation_degrees", rest, 1.1).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+
+## The selected kind's pile behind everything, large and dark (a game's fan art), crossfading.
+func _ambient_for(index: int, animate: bool) -> void:
+	for old in _ambient.get_children():
+		if animate:
+			var out := create_tween()
+			out.tween_property(old, "modulate:a", 0.0, 0.5)
+			out.tween_callback(old.queue_free)
+		else:
+			old.queue_free()
+	if index >= _piles.size():
+		return
+	var texture := (_piles[index].get_node("Heap") as TextureRect).texture
+	if texture == null:
+		return
+	var layer := _picture(texture, Rect2(-160, -420, 2240, 2240))
+	layer.modulate = Color(0.26, 0.24, 0.22, 0.0 if animate else 1.0)
+	_ambient.add_child(layer)
+	if animate:
+		create_tween().tween_property(layer, "modulate:a", 1.0, 0.5)
 
 
 ## The piles' pictures of `kinds` not decoded yet, on a worker: pictures are slow on a Pi.
@@ -601,7 +620,7 @@ func _gradient_rect(rect: Rect2, colours: Array, radial: bool) -> TextureRect:
 
 
 ## One of the pictures of a system Cyber keeps (`logo.webp`, `photo.webp`…); null when it has none. A
-## logo drawn light has its white parts inked brown (`light`) to read on the cream.
+## logo drawn dark gets a white glow behind it (`light`) to read on the dark.
 func _system_image(system: String, file: String, light: bool) -> Texture2D:
 	var path := DIR + "systems/%s/%s" % [system, file]
 	if system == "" or not FileAccess.file_exists(path):
@@ -609,40 +628,35 @@ func _system_image(system: String, file: String, light: bool) -> Texture2D:
 	var image := Image.new()
 	if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
 		return null
-	if light and not _art_info.get(system, {}).get("logoDark", false):
+	if light and _art_info.get(system, {}).get("logoDark", false):
 		image = _lit(image)
 	return ImageTexture.create_from_image(image)
 
 
-## A light logo with its white and pale grey parts redrawn in brown ink; its colours kept.
+## A dark logo on a soft white glow of its own shape.
 static func _lit(image: Image) -> Image:
-	var out := image.duplicate() as Image
-	out.convert(Image.FORMAT_RGBA8)
-	for y in out.get_height():
-		for x in out.get_width():
-			var c := out.get_pixel(x, y)
-			if c.a > 0.0 and c.s < 0.2 and c.v > 0.55:
-				out.set_pixel(x, y, Color(INK, c.a))
+	var glow := image.duplicate() as Image
+	var w := image.get_width()
+	var h := image.get_height()
+	glow.resize(maxi(1, w / 6), maxi(1, h / 6), Image.INTERPOLATE_BILINEAR)
+	for y in glow.get_height():
+		for x in glow.get_width():
+			glow.set_pixel(x, y, Color(1, 1, 1, minf(1.0, glow.get_pixel(x, y).a * 1.6) * 0.8))
+	glow.resize(w, h, Image.INTERPOLATE_BILINEAR)
+	glow.convert(Image.FORMAT_RGBA8)
+	var out := glow
+	out.blend_rect(image, Rect2i(0, 0, w, h), Vector2i.ZERO)
 	return out
 
 
 # --- A system's page ---------------------------------------------------------------------------
 
-## A system's colour: of the sunset's teal, mustard, coral and red, the nearest its own hue.
+## A system's own colour, from its pictures (brass when it has none): its page's glow.
 func _hue(system: String) -> Color:
 	var hues = _art_info.get(system, {}).get("hues", [])
-	if not hues is Array or hues.is_empty():
-		return CORAL
-	var own := float(hues[0]) / 360.0
-	var best := CORAL
-	var nearest := 2.0
-	for colour: Color in [TEAL, MUSTARD, CORAL, RED]:
-		var apart := absf(colour.h - own)
-		apart = minf(apart, 1.0 - apart)
-		if apart < nearest:
-			nearest = apart
-			best = colour
-	return best
+	if hues is Array and not hues.is_empty():
+		return Color.from_hsv(float(hues[0]) / 360.0, 0.85, 1.0)
+	return BRASS
 
 
 func _info(system: String) -> Dictionary:
@@ -657,8 +671,6 @@ func _show_system(item: Dictionary, animate: bool) -> void:
 	var name := str(item.get("key", ""))
 	var page := _system_page(name, item)
 	for old in _system.get_children():
-		if old is Wall:
-			continue
 		if animate:
 			var fade := create_tween()
 			fade.tween_property(old, "modulate:a", 0.0, 0.12)
@@ -674,149 +686,110 @@ func _show_system(item: Dictionary, animate: bool) -> void:
 func _system_page(name: String, item: Dictionary) -> Control:
 	var info := _info(name)
 	var specs: Dictionary = info.get("specs", {}) if info.get("specs") is Dictionary else {}
-	var hue := _hue(name)
 	var system: Dictionary = systems.get(name, {})
 	var page := Control.new()
 	page.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var panel := Panel.new()
-	panel.position = PANEL.position
-	panel.size = PANEL.size
-	panel.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color("#fdf5e4", 0.94)
-	box.set_corner_radius_all(22)
-	box.shadow_color = Color(BROWN, 0.25)
-	box.shadow_size = 24
-	box.shadow_offset = Vector2(0, 10)
-	panel.add_theme_stylebox_override("panel", box)
-	page.add_child(panel)
-	panel.add_child(_gradient_rect(Rect2(-200, -300, PANEL.size.x + 400, PANEL.size.y + 500), [Color(hue, 0.16), Color(hue, 0.0)], true))
-	panel.add_child(_gradient_rect(Rect2(PHOTO.position.x - PANEL.position.x - 160, PHOTO.position.y - PANEL.position.y - 40, PHOTO.size.x + 320, PHOTO.size.y + 160),
-		[Color(hue, 0.22), Color(hue, 0.0)], true))
-	var edge := Panel.new()
-	edge.size = PANEL.size
-	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var line := StyleBoxFlat.new()
-	line.draw_center = false
-	line.border_color = hue
-	line.set_border_width_all(3)
-	line.set_corner_radius_all(22)
-	edge.add_theme_stylebox_override("panel", line)
+	# Its colour, dim behind everything (as a game's fan art).
+	page.add_child(_gradient_rect(Rect2(-300, -200, 2520, 1480), [Color(_hue(name), 0.16), Color(_hue(name), 0.0)], true))
+	var games := number(int(item.get("gameCount", system.get("games", 0))))
+	var title := str(system.get("fullname", info.get("name", name)))
 
-	# Its logo, top left; its name where it has none.
-	var logo := _system_image(name, "logo.webp", true)
-	if logo != null:
-		var mark := _picture(logo, Rect2(120, 100, 420, 150))
-		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
-		page.add_child(mark)
-	else:
-		var title := _label(_sans_bold, 46, INK)
-		title.text = str(system.get("fullname", info.get("name", name)))
-		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		title.position = Vector2(120, 120)
-		title.size = Vector2(440, 130)
-		page.add_child(title)
+	# Its label: its mark, its name, its maker and years; its games, large, right.
+	var slab := _slab(LABEL)
+	page.add_child(slab)
+	var small_logo := _system_image(name, "logo-small.webp", true)
+	if small_logo == null:
+		small_logo = _system_image(name, "logo.webp", true)
+	if small_logo != null:
+		slab.add_child(_picture(small_logo, Rect2(22, 22, 124, 80)))
+	var named := _label(_spaced(_sans_bold, 2), 24, FG)
+	named.text = title.to_upper()
+	named.position = Vector2(166, 12)
+	named.size = Vector2(1200, 40)
+	named.clip_text = true
+	named.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	slab.add_child(named)
+	var maker := _label(_sans, 17, SOFT)
+	maker.text = str(system.get("manufacturer", specs.get("maker", "")))
+	maker.position = Vector2(166, 52)
+	slab.add_child(maker)
+	var line_bits: Array[String] = []
+	for bit in [specs.get("lifetime"), specs.get("generation"), specs.get("media")]:
+		if bit is String and bit != "":
+			line_bits.append(bit)
+	var line := _label(_sans, 15, SOFT)
+	line.text = " · ".join(line_bits)
+	line.position = Vector2(166, 76)
+	slab.add_child(line)
+	var serial := _label(_mono, 13, MUTED)
+	serial.text = "SYSTEM-%s" % name.to_upper()
+	serial.position = Vector2(166, 98)
+	slab.add_child(serial)
+	slab.add_child(_seal(games, "GAMES ON THE SHELF"))
 
-	_add_life(page, specs, hue)
+	# Its best sellers, where a game's case is.
+	page.add_child(_shelf._bay("Best sellers", Shelf.CASE))
+	_add_best_sellers(page, name, info)
 
-	# Its hardware, down the left.
-	var heading := _label(_mono_wide, 16, RED)
-	heading.text = "HARDWARE"
-	heading.position = Vector2(122, 300)
-	page.add_child(heading)
-	var rule := ColorRect.new()
-	rule.color = Color(RED, 0.35)
-	rule.position = Vector2(122, 330)
-	rule.size = Vector2(430, 1)
-	page.add_child(rule)
-	var y := 350.0
-	for key: String in ["cpu", "memory", "graphics", "sound", "media"]:
-		var value = specs.get(key)
-		if not value is String or value == "" or y > 720:
-			continue
-		var bar := ColorRect.new()
-		bar.color = hue
-		bar.position = Vector2(122, y + 4)
-		bar.size = Vector2(3, 56)
-		page.add_child(bar)
-		var what := _label(_mono_wide, 13, INK_SOFT)
-		what.text = key.to_upper()
-		what.position = Vector2(138, y)
-		page.add_child(what)
-		var said := _label(_sans, 19, INK)
-		said.text = value
-		said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		said.position = Vector2(138, y + 20)
-		said.size = Vector2(414, 0)
-		page.add_child(said)
-		y += 44 + 26 * mini(2, ceili(_sans.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x / 414.0))
-
-	# Generation, sold and games, at the bottom left.
-	# Wrapping to a second line rather than into the description beside it.
-	var stats := HFlowContainer.new()
-	stats.position = Vector2(122, 770)
-	stats.size = Vector2(470, 120)
-	stats.add_theme_constant_override("h_separation", 40)
-	stats.add_theme_constant_override("v_separation", 12)
-	for pair: Array in [["GENERATION", specs.get("generation")], ["SOLD", str(specs.get("unitsSold", "")).replace("~", "")],
-			["GAMES", number(int(item.get("gameCount", system.get("games", 0))))]]:
-		if not pair[1] is String or pair[1] == "":
-			continue
-		var stat := VBoxContainer.new()
-		var small := _label(_mono_wide, 13, INK_SOFT)
-		small.text = pair[0]
-		var big := _label(_mono, 27, INK)
-		big.text = pair[1]
-		stat.add_child(small)
-		stat.add_child(big)
-		stats.add_child(stat)
-	page.add_child(stats)
-
-	# The machine itself, in the middle, and what it was under it.
+	# The machine, where a game's footage is; what it was, under it.
+	page.add_child(_shelf._bay("Machine", Shelf.FOOTAGE))
 	var photo := _system_image(name, "photo.webp", false)
 	if photo != null:
-		page.add_child(_picture(photo, PHOTO))
-	var about := _label(_sans, 24, Color(INK, 0.9))
+		var at := Shelf.FOOTAGE.grow(-30)
+		page.add_child(_picture(photo, Rect2(at.position + Vector2(0, 20), at.size - Vector2(0, 20))))
+	page.add_child(_shelf._bay("Story", Shelf.STORY))
+	var about := _label(_sans, 17, SOFT)
 	about.text = str(info.get("description", ""))
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	about.position = Vector2(PHOTO.position.x - 20, 705)
-	about.size = Vector2(PHOTO.size.x + 40, 190)
-	about.max_lines_visible = 4
+	about.position = Shelf.STORY.position + Vector2(24, 30)
+	about.size = Vector2(Shelf.STORY.size.x - 48, Shelf.STORY.size.y - 34)
+	about.max_lines_visible = 5
 	about.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	page.add_child(about)
 
-	_add_best_sellers(page, name, info)
-
-	# A fact, along the bottom.
+	# Its dossier: its logo, then its hardware, its life, its figures, a fact.
+	var dossier := VBoxContainer.new()
+	dossier.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dossier.position = Shelf.DOSSIER.position
+	dossier.size = Shelf.DOSSIER.size
+	dossier.clip_contents = true
+	dossier.add_theme_constant_override("separation", 18)
+	var logo := _system_image(name, "logo.webp", true)
+	if logo != null:
+		var mark := _picture(logo, Rect2(0, 0, Shelf.DOSSIER.size.x, 110))
+		mark.custom_minimum_size = Vector2(0, 110)
+		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		dossier.add_child(mark)
+	var hardware := []
+	for key: String in ["cpu", "memory", "graphics", "sound", "media"]:
+		hardware.append([key, specs.get(key, "") if specs.get(key) is String else ""])
+	dossier.add_child(_shelf._section("Hardware", hardware))
+	var life := _life(specs)
+	if not life.is_empty():
+		dossier.add_child(_shelf._section("Life", life))
+	dossier.add_child(_shelf._section("Figures", [["Generation", specs.get("generation", "") if specs.get("generation") is String else ""],
+		["Sold", str(specs.get("unitsSold", "")).replace("~", "")], ["Games", games]]))
 	var facts = info.get("curiosities", [])
 	if facts is Array and not facts.is_empty():
-		var strip := ColorRect.new()
-		strip.color = Color(hue, 0.3)
-		strip.position = Vector2(PANEL.position.x, 912)
-		strip.size = Vector2(PANEL.size.x, PANEL.end.y - 912)
-		page.add_child(strip)
-		var ask := _label(_mono_wide, 17, RED)
-		ask.text = "DID YOU KNOW?"
-		ask.position = Vector2(122, 944)
-		page.add_child(ask)
-		var fact := _label(_sans, 21, INK)
-		fact.text = str(facts[0])
-		fact.position = Vector2(330, 942)
-		fact.size = Vector2(1480, 30)
-		fact.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		page.add_child(fact)
-	page.add_child(edge)
-	edge.position = PANEL.position
+		var fact := _shelf._section("Did you know", [])
+		var said := _label(_inter, 15, FG)
+		said.text = str(facts[0])
+		said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		said.custom_minimum_size = Vector2(Shelf.DOSSIER.size.x - 6, 0)
+		said.max_lines_visible = 4
+		fact.add_child(said)
+		dossier.add_child(fact)
+	page.add_child(dossier)
 	return page
 
 
-## Its best sellers down the right, their boxes staggered, as many as Cyber has pictures of.
+## Its best sellers in the case's bay, staggered, as many as Cyber has pictures of (three at most).
 func _add_best_sellers(page: Control, name: String, info: Dictionary) -> void:
 	var titles = info.get("bestsellers", [])
 	if not titles is Array:
 		return
-	var places := [Vector2(1390, 300), Vector2(1610, 450), Vector2(1390, 610)]
+	var bay := Shelf.CASE
+	var places := [bay.position + Vector2(24, 36), bay.position + Vector2(bay.size.x - 234, 280), bay.position + Vector2(24, 524)]
 	var shown := 0
 	for n in titles.size():
 		if shown == places.size():
@@ -824,33 +797,23 @@ func _add_best_sellers(page: Control, name: String, info: Dictionary) -> void:
 		var box := _system_image(name, "bestsellers/%d.webp" % (n + 1), false)
 		if box == null:
 			continue
-		if shown == 0:
-			var heading := _label(_mono_wide, 16, RED)
-			heading.text = "BEST SELLERS"
-			heading.position = Vector2(1390, 258)
-			page.add_child(heading)
-			var rule := ColorRect.new()
-			rule.color = Color(RED, 0.35)
-			rule.position = Vector2(1390, 288)
-			rule.size = Vector2(410, 1)
-			page.add_child(rule)
 		var at: Vector2 = places[shown]
-		page.add_child(_picture(box, Rect2(at + Vector2(0, 12), Vector2(190, 200))))
+		page.add_child(_picture(box, Rect2(at, Vector2(210, 190))))
 		# Games sold as a pair are named `Pokémon Ruby|Pokémon Sapphire`.
-		var caption := _label(_sans, 16, INK)
+		var caption := _label(_sans, 15, SOFT)
 		caption.text = str(titles[n]).replace("|", " / ")
 		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		caption.max_lines_visible = 2
 		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		caption.position = at + Vector2(-5, 216)
-		caption.size = Vector2(200, 44)
+		caption.position = at + Vector2(-10, 196)
+		caption.size = Vector2(230, 40)
 		page.add_child(caption)
 		shown += 1
 
 
-## Its life along the top: launched where and when, then when it was last made.
-func _add_life(page: Control, specs: Dictionary, hue: Color) -> void:
+## Its life, as dossier rows: launched where and when, then when it was last made.
+func _life(specs: Dictionary) -> Array:
 	var events := []
 	var found := RegEx.create_from_string("(\\d{4})\\s*(JP|NA|EU|UK|DE|KR|TW)?")
 	for m in found.search_all(str(specs.get("released", ""))):
@@ -866,43 +829,15 @@ func _add_life(page: Control, specs: Dictionary, hue: Color) -> void:
 		if region != "" and not region in event.regions:
 			event.regions.append(region)
 	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.year < b.year)
+	var rows := []
 	for n in events.size():
 		var e: Dictionary = events[n]
-		e.what = "Launch" if n == 0 else (REGIONS.get(e.regions[0], e.regions[0]) if e.regions.size() == 1 else ("Abroad" if e.regions.size() > 1 else "Release"))
+		var where := ", ".join(e.regions.map(func(r: String) -> String: return REGIONS.get(r, r)))
+		rows.append(["Launch" if n == 0 else "Then", str(e.year) + ("  " + where if where != "" else "")])
 	var end := RegEx.create_from_string("\\d{4}\\s*[–-]\\s*(\\d{4})").search(str(specs.get("lifetime", "")))
 	if end != null and not events.is_empty() and int(end.get_string(1)) > events[-1].year:
-		events.append({ "year": int(end.get_string(1)), "what": "Last made", "regions": [] })
-	if events.size() < 2:
-		return
-	var left := 700.0
-	var step := minf(172.0, 600.0 / (events.size() - 1))
-	var line := ColorRect.new()
-	line.color = Color(hue, 0.7)
-	line.position = Vector2(left, 186)
-	line.size = Vector2(step * (events.size() - 1), 2)
-	page.add_child(line)
-	for n in events.size():
-		var x := left + n * step
-		var dot := Panel.new()
-		var disc := StyleBoxFlat.new()
-		disc.bg_color = hue if n < events.size() - 1 else BROWN
-		disc.set_corner_radius_all(8)
-		dot.add_theme_stylebox_override("panel", disc)
-		dot.position = Vector2(x - 8, 179)
-		dot.size = Vector2(16, 16)
-		page.add_child(dot)
-		var year := _label(_mono, 28, INK)
-		year.text = str(events[n].year)
-		year.position = Vector2(x - 80, 128)
-		year.size = Vector2(160, 36)
-		year.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		page.add_child(year)
-		var what := _label(_sans, 19, INK_SOFT)
-		what.text = events[n].what
-		what.position = Vector2(x - 90, 204)
-		what.size = Vector2(180, 26)
-		what.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		page.add_child(what)
+		rows.append(["Last made", end.get_string(1)])
+	return rows
 
 
 func _exit_tree() -> void:

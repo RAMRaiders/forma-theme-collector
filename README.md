@@ -3,11 +3,16 @@
 A [Forma](https://github.com/RAMRaiders/Forma) theme for a retro collection, kept as a collector
 keeps one.
 
-- **Home: a table of piles.** Each kind of system (consoles, handhelds, computers…) is a pile
+- **Every page built like a game's**: a label on top, named bays under it (▸ CASE…), a dossier
+  of sections on the right, dark and brass.
+- **Home: the collection.** Its label (kinds, systems, all its games in brass), then a card for
+  each kind of system (consoles, handhelds, computers, virtual and educational consoles…): a pile
   of the best sellers of its best-selling systems (their cartridges, discs and tapes), arranged
   once and shipped as a picture (`godot/art/piles/`), so it looks the same whoever's library and
-  needs nothing scraped. Beside it, a card taped to the table, in one of the theme's 70s colours (teal, mustard, coral, red, brown, on cream): its name, and the systems and games the
-  player has of it. The selected pile sits in the sun and hops as it is picked, its card swinging on its tape; left and right go along the table. Virtual Consoles and Educational Consoles have piles of their own.
+  needs nothing scraped; under it what the player has of it. The selected card is ringed in
+  brass, its pile dim behind everything like a game's fan art; left and right go along.
+- **A system** as a game: its label, its best sellers where the case is, the machine where the
+  footage is, its story under it, and its dossier (hardware, life, figures, a fact).
 - **A system:** a page of what it is: its logo, its life (launch to last made), its hardware, a
   photo of the machine, its best sellers, a fact.
 - **Its games:** while the selection moves, a shelf of spines (each game's own spine picture,
