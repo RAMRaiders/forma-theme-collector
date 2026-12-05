@@ -1,5 +1,5 @@
-// Draws the home's piles once: for each kind of system (Batocera's hardware words: console,
-// portable, computer…), the best sellers of its best-selling systems heaped as arranged by hand
+// Draws the home's piles once: for each kind of system (Forma's: console, portable, computer,
+// virtual, educational…), the best sellers of its best-selling systems heaped as arranged by hand
 // (each in its own place, turned its own way, a shadow under it), into godot/art/piles/<kind>.webp.
 // The theme shows these as they are: the same whoever's library, nothing scraped, nothing composed
 // on the box. Run after scripts/fetch-systems.sh (npm run piles); commit what it makes.
@@ -29,6 +29,12 @@ const MOST = PLACES.length;
 
 const exists = (url) => access(url).then(() => true, () => false);
 
+// Forma's kinds: Batocera's hardware words, but fantasy consoles and homebrew machines are
+// virtual consoles, learning machines for children educational ones (as Forma's core files them).
+const VIRTUAL = ['pico8', 'tic80', 'wasm4', 'lowresnx', 'uzebox'];
+const EDUCATIONAL = ['vsmile', 'socrates', 'beena', 'pico', 'segaai'];
+const kindOf = (id, hardware) => (VIRTUAL.includes(id) ? 'virtual' : EDUCATIONAL.includes(id) ? 'educational' : hardware);
+
 // `~49.1 million` → 49100000; nothing known → 0.
 function sold(info) {
   const said = String(info?.specs?.unitsSold ?? '');
@@ -53,7 +59,7 @@ async function kinds() {
   for (const row of rows) {
     const [id, , , year, hardware] = row.split('\t');
     if (!here.has(id) || !hardware) continue;
-    (out[hardware] ??= []).push({ id, year: Number(year) || 9999, sold: sold(await info(id)) });
+    (out[kindOf(id, hardware)] ??= []).push({ id, year: Number(year) || 9999, sold: sold(await info(id)) });
   }
   for (const list of Object.values(out)) list.sort((a, b) => b.sold - a.sold || a.year - b.year);
   return out;

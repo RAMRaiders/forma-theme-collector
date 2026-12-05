@@ -18,20 +18,30 @@ const BG := Color("#0b0907")
 const FG := Color("#efe6d2")
 const MUTED := Color("#9a8c76")
 const SOFT := Color("#c9bba3")
-const BRASS := Color("#e0b866")
-const AMBER := Color("#e6a24c")
+## The accent: a warm pastel peach (and a pastel coral for headings), on the dark pages.
+const BRASS := Color("#f2bd92")
+const AMBER := Color("#f3a7a0")
 const NEON := BRASS
 
-## Batocera's hardware words: what each kind's label says under its name.
+## Forma's kinds (Batocera's hardware words, and virtual and educational consoles): each one's
+## label colour, a soft pastel, and what its label says under its name.
 const KINDS := {
-	"console": "Plugged into the living-room TV",
-	"portable": "Batteries included",
-	"computer": "Keyboards, tapes and floppies",
-	"arcade": "Insert coin",
-	"port": "Classics rebuilt to run natively",
-	"library": "Runtimes for the games made with them",
-	"system": "Settings and helpers",
+	"console": ["#bfe3d3", "Plugged into the living-room TV"],
+	"portable": ["#f8c9a9", "Batteries included"],
+	"computer": ["#f4e3a1", "Keyboards, tapes and floppies"],
+	"arcade": ["#f3bacb", "Insert coin"],
+	"virtual": ["#d3c4f3", "Consoles that never needed a factory"],
+	"educational": ["#bddcf4", "Learning machines"],
+	"port": ["#d4e6b9", "Classics rebuilt to run natively"],
+	"library": ["#e3cfeb", "Runtimes for the games made with them"],
+	"system": ["#eadccb", "Settings and helpers"],
 }
+const OTHER := ["#efe3d0", ""]
+
+## The home's own light: a warm cream table, plum-brown ink.
+const TABLE := Color("#f1e3cd")
+const INK := Color("#4b3946")
+const INK_SOFT := Color("#8b7581")
 
 ## A pile's place on the table, three in sight; the heap in it, its label under the heap.
 const PILE := Vector2(580, 860)
@@ -40,8 +50,6 @@ const PILES_LEFT := 60.0
 const PILES_TOP := 90.0
 const HEAP := Rect2(20, 20, 540, 560)
 const TAG := Rect2(110, 640, 360, 118)
-const PAPER := Color("#e8dcc2")
-const INK := Color("#2a1d10")
 
 const PANEL := Rect2(70, 68, 1780, 940)
 const PHOTO := Rect2(640, 250, 660, 430)
@@ -64,6 +72,9 @@ var _sans_bold: Font
 var _inter: Font
 
 var _screen := ""
+## The trail and the hints last shown: drawn again in the home's light, or the pages' dark.
+var _trail_labels: Array = []
+var _hints_shown: Array = []
 var _items: Array = []
 var _group_by := ""
 var _selected := 0
@@ -96,9 +107,9 @@ func _ready() -> void:
 	_backdrop = _holed_backdrop()
 	add_child(_backdrop)
 	_home = Control.new()
-	# The table, darker towards its edges.
+	# The table, a warm cream, peachier towards its edges.
 	_home.add_child(Table.new())
-	_home.add_child(_gradient_rect(Rect2(-480, -300, 2880, 1680), [Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.7)], true))
+	_home.add_child(_gradient_rect(Rect2(-480, -300, 2880, 1680), [Color("#f6d9c4", 0.0), Color("#e9b9a3", 0.55)], true))
 	_row = Control.new()
 	_home.add_child(_row)
 	_system = Control.new()
@@ -157,7 +168,8 @@ func show_screen(which: String) -> void:
 	_system.visible = which == "groups" and _group_by == "system"
 	_shelf.visible = which == "games"
 	_trail.visible = which != ""
-	_fog.visible = which != ""
+	_fog.visible = which != "" and not _on_home()
+	_dress_chrome()
 	if _hints:
 		_hints.visible = which != ""
 	_backdrop.visible = which != ""
@@ -171,6 +183,8 @@ func show_groups(items: Array, group_by: String) -> void:
 	for pile in _piles:
 		pile.queue_free()
 	_piles.clear()
+	_fog.visible = _screen != "" and not _on_home()
+	_dress_chrome()
 	if group_by == "system":
 		return
 	var keys := items.map(func(item: Dictionary) -> String: return str(item.get("key", "")) if group_by == "hardware" else "")
@@ -203,7 +217,7 @@ func select_group(index: int, animate: bool) -> void:
 		_first = index - 2
 	var x := PILES_LEFT - _first * (PILE.x + PILE_GAP)
 	if animate:
-		create_tween().tween_property(_row, "position:x", x, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		create_tween().tween_property(_row, "position:x", x, 0.45).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	else:
 		_row.position.x = x
 
@@ -248,14 +262,28 @@ func rest(on: bool) -> void:
 func show_hints(hints: Array) -> bool:
 	if _hints == null:
 		return false
+	_hints_shown = hints
+	var home := _on_home()
 	_hints.font = _sans
 	_hints.font_size = 20
-	_hints.words = MUTED
-	_hints.key_words = FG
-	_hints.key_fill = Color("#2a2018")
-	_hints.lit = BRASS
+	_hints.words = INK_SOFT if home else MUTED
+	_hints.key_words = INK if home else FG
+	_hints.key_fill = Color(INK, 0.1) if home else Color("#2a2018")
+	_hints.lit = Color("#e58a9b") if home else BRASS
 	_hints.show_hints(hints)
 	return true
+
+
+## On the home (the table), where the light is.
+func _on_home() -> bool:
+	return _screen == "groups" and _group_by != "system"
+
+
+## The trail and the hints drawn again in the light of the screen now showing.
+func _dress_chrome() -> void:
+	show_trail(_trail_labels)
+	if _hints != null and not _hints_shown.is_empty():
+		show_hints(_hints_shown)
 
 
 func video_shown(on: bool) -> void:
@@ -272,6 +300,7 @@ func show_message(text: String) -> void:
 
 
 func show_trail(labels: Array) -> void:
+	_trail_labels = labels
 	for crumb in _trail.get_children():
 		crumb.queue_free()
 	var steps := labels if not labels.is_empty() else ["Collection"]
@@ -339,9 +368,13 @@ class Crumb extends Control:
 
 func _crumb(text: String, current: bool, first: bool) -> Control:
 	var crumb := Crumb.new()
-	crumb.fill = Color("#3a2a17") if current else Color("#16120e")
+	var home := _on_home()
+	if home:
+		crumb.fill = Color("#f6c3ad") if current else Color("#ead9c3")
+	else:
+		crumb.fill = Color("#3a2a20") if current else Color("#16120e")
 	crumb.first = first
-	var label := _label(_mono_wide, 17, BRASS if current else MUTED)
+	var label := _label(_mono_wide, 17, (INK if current else INK_SOFT) if home else (BRASS if current else MUTED))
 	label.text = text.to_upper()
 	label.position = Vector2(20 if first else 30, 6)
 	crumb.add_child(label)
@@ -352,19 +385,19 @@ func _crumb(text: String, current: bool, first: bool) -> Control:
 
 # --- The table: a pile for each kind of system -------------------------------------------------
 
-## The tabletop: dark wood, its grain along it, drawn once.
+## The tabletop: pale wood, its grain along it, drawn once.
 class Table extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		size = Vector2(1920, 1080)
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("#1d140d"))
+		draw_rect(Rect2(Vector2.ZERO, size), TABLE)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
-		for i in 140:
+		for i in 110:
 			var y := rng.randf_range(0, size.y)
-			var shade := Color("#2c1e13") if i % 3 else Color("#140e09")
+			var shade := Color("#e6d1b4") if i % 3 else Color("#fbf1e2")
 			var points := PackedVector2Array()
 			var wave := rng.randf_range(2, 9)
 			var phase := rng.randf_range(0, TAU)
@@ -377,39 +410,52 @@ func _pile(item: Dictionary, key: String) -> Control:
 	var pile := Control.new()
 	pile.size = PILE
 	pile.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The lamp's pool of light on the table, on when selected.
-	var pool := _gradient_rect(Rect2(-120, -80, PILE.x + 240, PILE.y + 60), [Color(1.0, 0.86, 0.62, 0.32), Color(1.0, 0.86, 0.62, 0.0)], true)
+	pile.pivot_offset = Vector2(PILE.x / 2, HEAP.end.y)
+	var kind: Array = KINDS.get(key, OTHER)
+	# Sunlight on the table where it lies, on when selected.
+	var pool := _gradient_rect(Rect2(-120, -80, PILE.x + 240, PILE.y + 60), [Color(1, 0.98, 0.93, 0.75), Color(1, 0.98, 0.93, 0.0)], true)
 	pool.name = "Pool"
 	pile.add_child(pool)
 	var heap := _picture(null, HEAP)
 	heap.name = "Heap"
+	heap.pivot_offset = HEAP.size / 2
 	pile.add_child(heap)
 	if key == "":
 		# A group of games, not of systems (a genre, a year…): its count, large.
-		var count := _label(_sans_bold, 110, Color(FG, 0.85))
+		var count := _label(_sans_bold, 110, Color(INK, 0.8))
 		count.text = number(int(item.get("gameCount", 0)))
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		count.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		count.size = HEAP.size
 		heap.add_child(count)
-	# Its label: a card of paper beside the pile, a little askew, written on.
+	# Its label: a pastel card taped beside the pile, a little askew; it hangs from its tape.
 	var tag := Control.new()
+	tag.name = "Tag"
 	tag.position = TAG.position
 	tag.size = TAG.size
-	tag.pivot_offset = TAG.size / 2
+	tag.pivot_offset = Vector2(TAG.size.x / 2, 0)
 	tag.rotation_degrees = -2.5 + float(hash(key) % 5)
+	tag.set_meta("rest", tag.rotation_degrees)
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var card := Panel.new()
 	card.size = TAG.size
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sheet := StyleBoxFlat.new()
-	sheet.bg_color = PAPER
-	sheet.set_corner_radius_all(3)
-	sheet.shadow_color = Color(0, 0, 0, 0.55)
-	sheet.shadow_size = 10
-	sheet.shadow_offset = Vector2(3, 6)
+	sheet.bg_color = Color(kind[0])
+	sheet.set_corner_radius_all(12)
+	sheet.shadow_color = Color(0.42, 0.26, 0.22, 0.22)
+	sheet.shadow_size = 14
+	sheet.shadow_offset = Vector2(2, 8)
 	card.add_theme_stylebox_override("panel", sheet)
 	tag.add_child(card)
+	var tape := ColorRect.new()
+	tape.color = Color(1, 1, 1, 0.55)
+	tape.size = Vector2(96, 26)
+	tape.position = Vector2((TAG.size.x - 96) / 2, -13)
+	tape.pivot_offset = tape.size / 2
+	tape.rotation_degrees = 3
+	tape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_child(tape)
 	var title := _label(_spaced(_sans_bold, 3), 30, INK)
 	title.text = item_name(item).to_upper()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -436,9 +482,9 @@ func _pile(item: Dictionary, key: String) -> Control:
 	held.size = Vector2(TAG.size.x - 24, 30)
 	tag.add_child(held)
 	pile.add_child(tag)
-	var tagline := _label(_sans, 19, SOFT)
+	var tagline := _label(_sans, 19, INK_SOFT)
 	tagline.name = "Tagline"
-	tagline.text = KINDS.get(key, "")
+	tagline.text = kind[1]
 	tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tagline.position = Vector2(0, TAG.end.y + 26)
 	tagline.size = Vector2(PILE.x, 28)
@@ -447,18 +493,37 @@ func _pile(item: Dictionary, key: String) -> Control:
 	return pile
 
 
-## A pile lit (selected): under the lamp; the others in its shadow.
+## A pile picked (selected): in the sun, full size, the others smaller and faded. Picked as the
+## pad moves (`animate`), it hops and settles and its label swings on its tape.
 func _light(pile: Control, on: bool, animate: bool) -> void:
-	var shade := Color.WHITE if on else Color(0.42, 0.4, 0.38)
 	var pool := pile.get_node("Pool") as CanvasItem
-	if animate:
-		var tween := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tween.tween_property(pile, "modulate", shade, 0.2)
-		tween.tween_property(pool, "modulate:a", 1.0 if on else 0.0, 0.2)
-	else:
-		pile.modulate = shade
-		pool.modulate.a = 1.0 if on else 0.0
+	var shade := Color.WHITE if on else Color(1, 1, 1, 0.55)
+	var size := Vector2.ONE * (1.0 if on else 0.88)
 	(pile.get_node("Tagline") as CanvasItem).visible = on
+	if not animate:
+		pile.modulate = shade
+		pile.scale = size
+		pool.modulate.a = 1.0 if on else 0.0
+		return
+	var fade := create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	fade.tween_property(pile, "modulate", shade, 0.25)
+	fade.tween_property(pool, "modulate:a", 1.0 if on else 0.0, 0.3)
+	if not on:
+		fade.tween_property(pile, "scale", size, 0.3)
+		return
+	fade.tween_property(pile, "scale", size, 0.45).set_trans(Tween.TRANS_BACK)
+	var heap := pile.get_node("Heap") as Control
+	var hop := create_tween()
+	hop.tween_property(heap, "position:y", HEAP.position.y - 28, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	hop.tween_property(heap, "position:y", HEAP.position.y, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	var wobble := create_tween()
+	wobble.tween_property(heap, "rotation_degrees", -4.0, 0.12).set_trans(Tween.TRANS_QUAD)
+	wobble.tween_property(heap, "rotation_degrees", 0.0, 0.8).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	var tag := pile.get_node("Tag") as Control
+	var rest: float = tag.get_meta("rest", 0.0)
+	var swing := create_tween()
+	swing.tween_property(tag, "rotation_degrees", rest + 9.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	swing.tween_property(tag, "rotation_degrees", rest, 1.1).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 
 ## The piles' pictures of `kinds` not decoded yet, on a worker: pictures are slow on a Pi.
