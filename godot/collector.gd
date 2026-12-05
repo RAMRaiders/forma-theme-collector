@@ -1,9 +1,10 @@
 # Collector: a Forma theme for a retro collection, kept as a collector keeps one.
 #
-# - Home: a table, a pile on it for each kind of system (consoles, handhelds, computers…): its
-#   systems' best sellers (their cartridges, discs and tapes) heaped loose, a paper label beside
-#   it saying what it is and holds. The one selected is under the lamp, the others in its
-#   shadow; left and right go along the table.
+# - Home: a table, a pile on it for each kind of system (consoles, handhelds, computers…): the
+#   best sellers of its best-selling systems (their cartridges, discs and tapes) heaped as
+#   arranged once (art/piles/, made by scripts/build-piles.mjs: the same whoever's library), a
+#   paper label beside it saying what it is and what the player has of it. The one selected is
+#   under the lamp, the others in its shadow; left and right go along the table.
 # - A system: a page of what it is (its logo, its life, its hardware, a photo, its best sellers,
 #   a fact), with the pictures and facts of each system Cyber keeps (packed with the theme).
 # - A system's games: the shelf of spines, then each game graded and catalogued (shelf.gd).
@@ -39,9 +40,6 @@ const PILES_LEFT := 60.0
 const PILES_TOP := 90.0
 const HEAP := Rect2(20, 20, 540, 560)
 const TAG := Rect2(110, 640, 360, 118)
-## The most pictures in a pile: three of each of its systems' best sellers, taken in turn
-## (every system's first, then every second…).
-const HEAP_MAX := 9
 const PAPER := Color("#e8dcc2")
 const INK := Color("#2a1d10")
 
@@ -55,8 +53,8 @@ const REGIONS := { "JP": "Japan", "NA": "North America", "EU": "Europe", "UK": "
 
 ## Cyber's own notes on the systems' pictures: `{ name: { logoDark, hues… } }`.
 static var _art_info := {}
-## Piles' pictures, decoded once, small: `{ path under the systems: Image }` (null where none).
-static var _sellers := {}
+## The piles' pictures, decoded once: `{ kind: Image }` (null where there is none).
+static var _pile_pictures := {}
 
 var _mono: FontVariation
 var _mono_wide: FontVariation
@@ -150,10 +148,7 @@ func _label(font: Font, font_size: int, colour: Color) -> Label:
 # --- What Forma calls ------------------------------------------------------------------------
 
 func warm_up(groups: Array, _games_sample: Array) -> void:
-	var wanted := []
-	for item: Dictionary in groups:
-		wanted.append_array(_heap_of(str(item.get("key", ""))))
-	await _decode_sellers(wanted)
+	await _decode_piles(groups.map(func(item: Dictionary) -> String: return str(item.get("key", ""))))
 
 
 func show_screen(which: String) -> void:
@@ -179,18 +174,16 @@ func show_groups(items: Array, group_by: String) -> void:
 	if group_by == "system":
 		return
 	var keys := items.map(func(item: Dictionary) -> String: return str(item.get("key", "")) if group_by == "hardware" else "")
-	var wanted := []
 	for i in items.size():
 		var pile := _pile(items[i], keys[i])
 		pile.position = Vector2(i * (PILE.x + PILE_GAP), 0)
 		_row.add_child(pile)
 		_piles.append(pile)
-		wanted.append_array(_heap_of(keys[i]))
 	_row.position = Vector2(PILES_LEFT, PILES_TOP)
-	await _decode_sellers(wanted)
+	await _decode_piles(keys)
 	for i in mini(_piles.size(), keys.size()):
-		if is_instance_valid(_piles[i]):
-			_heap(_piles[i], keys[i])
+		if is_instance_valid(_piles[i]) and _pile_pictures.get(keys[i]) != null:
+			(_piles[i].get_node("Heap") as TextureRect).texture = ImageTexture.create_from_image(_pile_pictures[keys[i]])
 
 
 func select_group(index: int, animate: bool) -> void:
@@ -359,37 +352,6 @@ func _crumb(text: String, current: bool, first: bool) -> Control:
 
 # --- The table: a pile for each kind of system -------------------------------------------------
 
-## The systems of a kind with games, most games first.
-func _systems_of(kind: String) -> Array:
-	if kind == "":
-		return []
-	var out := systems_of_kind(kind).duplicate()
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("games", 0)) > int(b.get("games", 0)))
-	return out
-
-
-## A kind's pile, as pictures' paths under its systems: their best sellers, every system's
-## first, then every second, then every third, as many as a pile holds; for a system with none,
-## its machine (its photo), else its logo.
-func _heap_of(kind: String) -> Array:
-	var out := []
-	var systems_here := _systems_of(kind)
-	for n in range(1, 4):
-		for s: Dictionary in systems_here:
-			if out.size() == HEAP_MAX:
-				return out
-			var name := str(s.get("name", ""))
-			var seller := "%s/bestsellers/%d.webp" % [name, n]
-			if FileAccess.file_exists(DIR + "systems/" + seller):
-				out.append(seller)
-			elif n == 1:
-				for own in ["photo.webp", "logo.webp"]:
-					if FileAccess.file_exists(DIR + "systems/%s/%s" % [name, own]):
-						out.append("%s/%s" % [name, own])
-						break
-	return out
-
-
 ## The tabletop: dark wood, its grain along it, drawn once.
 class Table extends Control:
 	func _init() -> void:
@@ -419,11 +381,8 @@ func _pile(item: Dictionary, key: String) -> Control:
 	var pool := _gradient_rect(Rect2(-120, -80, PILE.x + 240, PILE.y + 60), [Color(1.0, 0.86, 0.62, 0.32), Color(1.0, 0.86, 0.62, 0.0)], true)
 	pool.name = "Pool"
 	pile.add_child(pool)
-	var heap := Control.new()
+	var heap := _picture(null, HEAP)
 	heap.name = "Heap"
-	heap.position = HEAP.position
-	heap.size = HEAP.size
-	heap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pile.add_child(heap)
 	if key == "":
 		# A group of games, not of systems (a genre, a year…): its count, large.
@@ -464,7 +423,7 @@ func _pile(item: Dictionary, key: String) -> Control:
 	rule.position = Vector2(40, 60)
 	rule.size = Vector2(TAG.size.x - 80, 1)
 	tag.add_child(rule)
-	var systems_here := _systems_of(key)
+	var systems_here := systems_of_kind(key) if key != "" else []
 	var counts: Array[String] = []
 	if not systems_here.is_empty():
 		counts.append("1 system" if systems_here.size() == 1 else "%d systems" % systems_here.size())
@@ -488,45 +447,6 @@ func _pile(item: Dictionary, key: String) -> Control:
 	return pile
 
 
-## The heap laid: its pictures thrown loose round its middle, overlapping, each turned its own
-## way and casting a shadow; the best sellers of the systems with most games on top.
-func _heap(pile: Control, key: String) -> void:
-	var heap := pile.get_node("Heap") as Control
-	var pictures := []
-	for wanted: String in _heap_of(key):
-		if _sellers.get(wanted) != null:
-			pictures.append(_sellers[wanted])
-	var count := pictures.size()
-	if count == 0:
-		return
-	# Fewer pictures lie bigger; a pile of many keeps to its place.
-	var longest := 300.0 if count <= 2 else (260.0 if count <= 4 else 220.0)
-	var spread := Vector2(HEAP.size.x - longest, HEAP.size.y - longest) * (0.5 if count <= 4 else 0.62)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(key)
-	var middle := HEAP.size / 2
-	# Drawn bottom first: the last laid (the first best sellers) lie on top.
-	for n in range(count - 1, -1, -1):
-		var image: Image = pictures[n]
-		var texture := ImageTexture.create_from_image(image)
-		var fit := longest / maxf(image.get_width(), image.get_height())
-		var shown := Vector2(image.get_width(), image.get_height()) * fit
-		# Spread round the middle, the top ones nearer it.
-		var angle := rng.randf_range(0, TAU)
-		var reach := sqrt(rng.randf()) * (0.4 + 0.6 * n / maxf(1, count - 1))
-		var at := middle + Vector2(cos(angle), sin(angle)) * spread * reach - shown / 2
-		var turn := rng.randf_range(-22.0, 22.0)
-		var shadow := _picture(texture, Rect2(at + Vector2(6, 10), shown))
-		shadow.pivot_offset = shown / 2
-		shadow.rotation_degrees = turn
-		shadow.modulate = Color(0, 0, 0, 0.55)
-		heap.add_child(shadow)
-		var picture := _picture(texture, Rect2(at, shown))
-		picture.pivot_offset = shown / 2
-		picture.rotation_degrees = turn
-		heap.add_child(picture)
-
-
 ## A pile lit (selected): under the lamp; the others in its shadow.
 func _light(pile: Control, on: bool, animate: bool) -> void:
 	var shade := Color.WHITE if on else Color(0.42, 0.4, 0.38)
@@ -541,37 +461,27 @@ func _light(pile: Control, on: bool, animate: bool) -> void:
 	(pile.get_node("Tagline") as CanvasItem).visible = on
 
 
-## The piles' pictures `wanted` (paths under the systems) not decoded yet, on a worker: slow on a Pi.
-func _decode_sellers(wanted: Array) -> void:
+## The piles' pictures of `kinds` not decoded yet, on a worker: pictures are slow on a Pi.
+func _decode_piles(kinds: Array) -> void:
 	var missing := []
-	for one in wanted:
-		if not _sellers.has(one) and not one in missing:
-			missing.append(one)
+	for kind in kinds:
+		if kind != "" and not _pile_pictures.has(kind) and not kind in missing:
+			missing.append(kind)
 	if missing.is_empty():
 		return
 	var made := {}
 	var work := func() -> void:
-		for one: String in missing:
-			made[one] = _read_seller(one)
+		for kind: String in missing:
+			var image := Image.new()
+			var bytes := FileAccess.get_file_as_bytes(DIR + "art/piles/%s.webp" % kind)
+			made[kind] = image if not bytes.is_empty() and image.load_webp_from_buffer(bytes) == OK else null
 	var task := WorkerThreadPool.add_task(work)
 	_baking.append(task)
 	while not WorkerThreadPool.is_task_completed(task):
 		await get_tree().process_frame
 	WorkerThreadPool.wait_for_task_completion(task)
 	_baking.erase(task)
-	_sellers.merge(made)
-
-
-## On a worker: a pile's picture (its path under the systems), made as small as a pile shows it.
-static func _read_seller(one: String) -> Image:
-	var path := DIR + "systems/" + one
-	var image := Image.new()
-	if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
-		return null
-	var scale := minf(1.0, 420.0 / maxf(image.get_width(), image.get_height()))
-	if scale < 1.0:
-		image.resize(maxi(1, int(image.get_width() * scale)), maxi(1, int(image.get_height() * scale)), Image.INTERPOLATE_LANCZOS)
-	return image
+	_pile_pictures.merge(made)
 
 
 ## A font with `spacing` between its letters.

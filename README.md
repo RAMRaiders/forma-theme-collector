@@ -3,10 +3,11 @@
 A [Forma](https://github.com/RAMRaiders/Forma) theme for a retro collection, kept as a collector
 keeps one.
 
-- **Home: a display cabinet.** Each kind of system (consoles, handhelds, computers…) is a
-  compartment, its machines standing on its shelves (most games first, bigger when it holds
-  few) and a brass plate saying what it holds. The selected one is lit; left and right go along
-  the cabinet.
+- **Home: a table of piles.** Each kind of system (consoles, handhelds, computers…) is a pile
+  of the best sellers of its best-selling systems (their cartridges, discs and tapes), arranged
+  once and shipped as a picture (`godot/art/piles/`), so it looks the same whoever's library and
+  needs nothing scraped. Beside it, a paper label: its name, and the systems and games the
+  player has of it. The selected pile is under the lamp; left and right go along the table.
 - **A system:** a page of what it is: its logo, its life (launch to last made), its hardware, a
   photo of the machine, its best sellers, a fact.
 - **Its games:** while the selection moves, a shelf of spines (each game's own spine picture,
@@ -27,6 +28,14 @@ commit pinned in `scripts/cyber-systems.pin`, then pack the theme with Godot 4.7
 ```sh
 scripts/fetch-systems.sh
 godot --headless --path scripts/godot-pack -s ../godot-pack.gd -- dist
+```
+
+The home's piles are drawn once from those pictures and committed; after changing the pin or
+the arrangement (`scripts/build-piles.mjs`), draw them again:
+
+```sh
+npm install
+npm run piles
 ```
 
 `dist/collector/` then holds `theme.pck` and `addon.json`: a Forma theme add-on, installed by
