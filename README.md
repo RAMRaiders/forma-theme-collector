@@ -6,7 +6,7 @@ keeps one.
 - **Home: a table of piles.** Each kind of system (consoles, handhelds, computers…) is a pile
   of the best sellers of its best-selling systems (their cartridges, discs and tapes), arranged
   once and shipped as a picture (`godot/art/piles/`), so it looks the same whoever's library and
-  needs nothing scraped. Beside it, a pastel card taped to the table: its name, and the systems and games the
+  needs nothing scraped. Beside it, a card taped to the table, in one of the theme's 70s colours (teal, mustard, coral, red, brown, on cream): its name, and the systems and games the
   player has of it. The selected pile sits in the sun and hops as it is picked, its card swinging on its tape; left and right go along the table. Virtual Consoles and Educational Consoles have piles of their own.
 - **A system:** a page of what it is: its logo, its life (launch to last made), its hardware, a
   photo of the machine, its best sellers, a fact.

@@ -18,30 +18,36 @@ const BG := Color("#0b0907")
 const FG := Color("#efe6d2")
 const MUTED := Color("#9a8c76")
 const SOFT := Color("#c9bba3")
-## The accent: a warm pastel peach (and a pastel coral for headings), on the dark pages.
-const BRASS := Color("#f2bd92")
-const AMBER := Color("#f3a7a0")
+## A 70s palette: teal, mustard, coral, red and brown, on cream. The home and the systems' pages
+## are drawn in it; the games' (dark) pages take its mustard and coral for their accents.
+const TEAL := Color("#68c7c1")
+const MUSTARD := Color("#faca78")
+const CORAL := Color("#f57f5b")
+const RED := Color("#dd5341")
+const BROWN := Color("#794a3a")
+const CREAM := Color("#f8eacd")
+const BRASS := MUSTARD
+const AMBER := CORAL
 const NEON := BRASS
 
 ## Forma's kinds (Batocera's hardware words, and virtual and educational consoles): each one's
-## label colour, a soft pastel, and what its label says under its name.
+## label colour, from the sunset, and what its label says under its name.
 const KINDS := {
-	"console": ["#bfe3d3", "Plugged into the living-room TV"],
-	"portable": ["#f8c9a9", "Batteries included"],
-	"computer": ["#f4e3a1", "Keyboards, tapes and floppies"],
-	"arcade": ["#f3bacb", "Insert coin"],
-	"virtual": ["#d3c4f3", "Consoles that never needed a factory"],
-	"educational": ["#bddcf4", "Learning machines"],
-	"port": ["#d4e6b9", "Classics rebuilt to run natively"],
-	"library": ["#e3cfeb", "Runtimes for the games made with them"],
-	"system": ["#eadccb", "Settings and helpers"],
+	"console": [CORAL, "Plugged into the living-room TV"],
+	"portable": [TEAL, "Batteries included"],
+	"computer": [MUSTARD, "Keyboards, tapes and floppies"],
+	"arcade": [RED, "Insert coin"],
+	"virtual": [TEAL, "Consoles that never needed a factory"],
+	"educational": [MUSTARD, "Learning machines"],
+	"port": [CORAL, "Classics rebuilt to run natively"],
+	"library": [BROWN, "Runtimes for the games made with them"],
+	"system": [TEAL, "Settings and helpers"],
 }
-const OTHER := ["#efe3d0", ""]
+const OTHER := [MUSTARD, ""]
 
-## The home's own light: a warm cream table, plum-brown ink.
-const TABLE := Color("#f1e3cd")
-const INK := Color("#4b3946")
-const INK_SOFT := Color("#8b7581")
+## The light screens' ink: the sunset's brown, deeper for words.
+const INK := Color("#4f2c20")
+const INK_SOFT := Color("#8a5a48")
 
 ## A pile's place on the table, three in sight; the heap in it, its label under the heap.
 const PILE := Vector2(580, 860)
@@ -107,12 +113,13 @@ func _ready() -> void:
 	_backdrop = _holed_backdrop()
 	add_child(_backdrop)
 	_home = Control.new()
-	# The table, a warm cream, peachier towards its edges.
-	_home.add_child(Table.new())
-	_home.add_child(_gradient_rect(Rect2(-480, -300, 2880, 1680), [Color("#f6d9c4", 0.0), Color("#e9b9a3", 0.55)], true))
+	# Cream, warmer towards its edges.
+	_home.add_child(Wall.new())
+	_home.add_child(_gradient_rect(Rect2(-480, -300, 2880, 1680), [Color(CREAM, 0.0), Color(CORAL, 0.18)], true))
 	_row = Control.new()
 	_home.add_child(_row)
 	_system = Control.new()
+	_system.add_child(Wall.new())
 	_shelf = Shelf.new(self)
 	for screen in [_home, _system, _shelf]:
 		screen.visible = false
@@ -268,15 +275,15 @@ func show_hints(hints: Array) -> bool:
 	_hints.font_size = 20
 	_hints.words = INK_SOFT if home else MUTED
 	_hints.key_words = INK if home else FG
-	_hints.key_fill = Color(INK, 0.1) if home else Color("#2a2018")
-	_hints.lit = Color("#e58a9b") if home else BRASS
+	_hints.key_fill = Color(BROWN, 0.14) if home else Color("#2a2018")
+	_hints.lit = CORAL
 	_hints.show_hints(hints)
 	return true
 
 
-## On the home (the table), where the light is.
+## On a light screen: the home, or a system's page.
 func _on_home() -> bool:
-	return _screen == "groups" and _group_by != "system"
+	return _screen == "groups"
 
 
 ## The trail and the hints drawn again in the light of the screen now showing.
@@ -310,6 +317,10 @@ func show_trail(labels: Array) -> void:
 
 func suggested_view() -> String:
 	return "kind-system"
+
+
+func status_ink() -> Color:
+	return BROWN if _on_home() else super.status_ink()
 
 
 func status_corner() -> Vector2:
@@ -370,7 +381,7 @@ func _crumb(text: String, current: bool, first: bool) -> Control:
 	var crumb := Crumb.new()
 	var home := _on_home()
 	if home:
-		crumb.fill = Color("#f6c3ad") if current else Color("#ead9c3")
+		crumb.fill = MUSTARD if current else Color("#efd9b4")
 	else:
 		crumb.fill = Color("#3a2a20") if current else Color("#16120e")
 	crumb.first = first
@@ -385,25 +396,14 @@ func _crumb(text: String, current: bool, first: bool) -> Control:
 
 # --- The table: a pile for each kind of system -------------------------------------------------
 
-## The tabletop: pale wood, its grain along it, drawn once.
-class Table extends Control:
+## The light screens' wall: plain cream, drawn once.
+class Wall extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		size = Vector2(1920, 1080)
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), TABLE)
-		var rng := RandomNumberGenerator.new()
-		rng.seed = 5
-		for i in 110:
-			var y := rng.randf_range(0, size.y)
-			var shade := Color("#e6d1b4") if i % 3 else Color("#fbf1e2")
-			var points := PackedVector2Array()
-			var wave := rng.randf_range(2, 9)
-			var phase := rng.randf_range(0, TAU)
-			for x in range(0, int(size.x) + 80, 80):
-				points.append(Vector2(x, y + sin(x / 300.0 + phase) * wave))
-			draw_polyline(points, Color(shade, rng.randf_range(0.35, 0.8)), rng.randf_range(1, 3))
+		draw_rect(Rect2(Vector2.ZERO, size), CREAM)
 
 
 func _pile(item: Dictionary, key: String) -> Control:
@@ -412,8 +412,11 @@ func _pile(item: Dictionary, key: String) -> Control:
 	pile.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pile.pivot_offset = Vector2(PILE.x / 2, HEAP.end.y)
 	var kind: Array = KINDS.get(key, OTHER)
+	var card_colour: Color = kind[0]
+	# Words in brown on the light cards, in cream on the dark (red, brown).
+	var words := CREAM if card_colour.get_luminance() < 0.5 else INK
 	# Sunlight on the table where it lies, on when selected.
-	var pool := _gradient_rect(Rect2(-120, -80, PILE.x + 240, PILE.y + 60), [Color(1, 0.98, 0.93, 0.75), Color(1, 0.98, 0.93, 0.0)], true)
+	var pool := _gradient_rect(Rect2(-120, -80, PILE.x + 240, PILE.y + 60), [Color(1, 0.96, 0.86, 0.8), Color(1, 0.96, 0.86, 0.0)], true)
 	pool.name = "Pool"
 	pile.add_child(pool)
 	var heap := _picture(null, HEAP)
@@ -441,22 +444,22 @@ func _pile(item: Dictionary, key: String) -> Control:
 	card.size = TAG.size
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sheet := StyleBoxFlat.new()
-	sheet.bg_color = Color(kind[0])
+	sheet.bg_color = card_colour
 	sheet.set_corner_radius_all(12)
-	sheet.shadow_color = Color(0.42, 0.26, 0.22, 0.22)
+	sheet.shadow_color = Color(BROWN, 0.3)
 	sheet.shadow_size = 14
 	sheet.shadow_offset = Vector2(2, 8)
 	card.add_theme_stylebox_override("panel", sheet)
 	tag.add_child(card)
 	var tape := ColorRect.new()
-	tape.color = Color(1, 1, 1, 0.55)
+	tape.color = Color(CREAM, 0.7)
 	tape.size = Vector2(96, 26)
 	tape.position = Vector2((TAG.size.x - 96) / 2, -13)
 	tape.pivot_offset = tape.size / 2
 	tape.rotation_degrees = 3
 	tape.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.add_child(tape)
-	var title := _label(_spaced(_sans_bold, 3), 30, INK)
+	var title := _label(_spaced(_sans_bold, 3), 30, words)
 	title.text = item_name(item).to_upper()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.position = Vector2(12, 14)
@@ -465,7 +468,7 @@ func _pile(item: Dictionary, key: String) -> Control:
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	tag.add_child(title)
 	var rule := ColorRect.new()
-	rule.color = Color(INK, 0.35)
+	rule.color = Color(words, 0.4)
 	rule.position = Vector2(40, 60)
 	rule.size = Vector2(TAG.size.x - 80, 1)
 	tag.add_child(rule)
@@ -475,7 +478,7 @@ func _pile(item: Dictionary, key: String) -> Control:
 		counts.append("1 system" if systems_here.size() == 1 else "%d systems" % systems_here.size())
 	var games := int(item.get("gameCount", 0))
 	counts.append("1 game" if games == 1 else "%s games" % number(games))
-	var held := _label(_sans, 19, Color(INK, 0.8))
+	var held := _label(_sans, 19, Color(words, 0.85))
 	held.text = "  ·  ".join(counts)
 	held.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	held.position = Vector2(12, 70)
@@ -497,7 +500,8 @@ func _pile(item: Dictionary, key: String) -> Control:
 ## pad moves (`animate`), it hops and settles and its label swings on its tape.
 func _light(pile: Control, on: bool, animate: bool) -> void:
 	var pool := pile.get_node("Pool") as CanvasItem
-	var shade := Color.WHITE if on else Color(1, 1, 1, 0.55)
+	# Away from the sun: dimmer and duller, but still solid (the rays would show through).
+	var shade := Color.WHITE if on else Color(0.84, 0.78, 0.72)
 	var size := Vector2.ONE * (1.0 if on else 0.88)
 	(pile.get_node("Tagline") as CanvasItem).visible = on
 	if not animate:
@@ -597,7 +601,7 @@ func _gradient_rect(rect: Rect2, colours: Array, radial: bool) -> TextureRect:
 
 
 ## One of the pictures of a system Cyber keeps (`logo.webp`, `photo.webp`…); null when it has none. A
-## logo drawn dark gets a white glow behind it (`light`) to read on the dark.
+## logo drawn light has its white parts inked brown (`light`) to read on the cream.
 func _system_image(system: String, file: String, light: bool) -> Texture2D:
 	var path := DIR + "systems/%s/%s" % [system, file]
 	if system == "" or not FileAccess.file_exists(path):
@@ -605,34 +609,40 @@ func _system_image(system: String, file: String, light: bool) -> Texture2D:
 	var image := Image.new()
 	if image.load_webp_from_buffer(FileAccess.get_file_as_bytes(path)) != OK:
 		return null
-	if light and _art_info.get(system, {}).get("logoDark", false):
+	if light and not _art_info.get(system, {}).get("logoDark", false):
 		image = _lit(image)
 	return ImageTexture.create_from_image(image)
 
 
-## A dark logo on a soft white glow of its own shape.
+## A light logo with its white and pale grey parts redrawn in brown ink; its colours kept.
 static func _lit(image: Image) -> Image:
-	var glow := image.duplicate() as Image
-	var w := image.get_width()
-	var h := image.get_height()
-	glow.resize(maxi(1, w / 6), maxi(1, h / 6), Image.INTERPOLATE_BILINEAR)
-	for y in glow.get_height():
-		for x in glow.get_width():
-			glow.set_pixel(x, y, Color(1, 1, 1, minf(1.0, glow.get_pixel(x, y).a * 1.6) * 0.8))
-	glow.resize(w, h, Image.INTERPOLATE_BILINEAR)
-	glow.convert(Image.FORMAT_RGBA8)
-	var out := glow
-	out.blend_rect(image, Rect2i(0, 0, w, h), Vector2i.ZERO)
+	var out := image.duplicate() as Image
+	out.convert(Image.FORMAT_RGBA8)
+	for y in out.get_height():
+		for x in out.get_width():
+			var c := out.get_pixel(x, y)
+			if c.a > 0.0 and c.s < 0.2 and c.v > 0.55:
+				out.set_pixel(x, y, Color(INK, c.a))
 	return out
 
 
 # --- A system's page ---------------------------------------------------------------------------
 
+## A system's colour: of the sunset's teal, mustard, coral and red, the nearest its own hue.
 func _hue(system: String) -> Color:
 	var hues = _art_info.get(system, {}).get("hues", [])
-	if hues is Array and not hues.is_empty():
-		return Color.from_hsv(float(hues[0]) / 360.0, 0.85, 1.0)
-	return BRASS
+	if not hues is Array or hues.is_empty():
+		return CORAL
+	var own := float(hues[0]) / 360.0
+	var best := CORAL
+	var nearest := 2.0
+	for colour: Color in [TEAL, MUSTARD, CORAL, RED]:
+		var apart := absf(colour.h - own)
+		apart = minf(apart, 1.0 - apart)
+		if apart < nearest:
+			nearest = apart
+			best = colour
+	return best
 
 
 func _info(system: String) -> Dictionary:
@@ -647,6 +657,8 @@ func _show_system(item: Dictionary, animate: bool) -> void:
 	var name := str(item.get("key", ""))
 	var page := _system_page(name, item)
 	for old in _system.get_children():
+		if old is Wall:
+			continue
 		if animate:
 			var fade := create_tween()
 			fade.tween_property(old, "modulate:a", 0.0, 0.12)
@@ -672,11 +684,14 @@ func _system_page(name: String, item: Dictionary) -> Control:
 	panel.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color("#15100c")
+	box.bg_color = Color("#fdf5e4", 0.94)
 	box.set_corner_radius_all(22)
+	box.shadow_color = Color(BROWN, 0.25)
+	box.shadow_size = 24
+	box.shadow_offset = Vector2(0, 10)
 	panel.add_theme_stylebox_override("panel", box)
 	page.add_child(panel)
-	panel.add_child(_gradient_rect(Rect2(-200, -300, PANEL.size.x + 400, PANEL.size.y + 500), [Color(hue, 0.13), Color(hue, 0.0)], true))
+	panel.add_child(_gradient_rect(Rect2(-200, -300, PANEL.size.x + 400, PANEL.size.y + 500), [Color(hue, 0.16), Color(hue, 0.0)], true))
 	panel.add_child(_gradient_rect(Rect2(PHOTO.position.x - PANEL.position.x - 160, PHOTO.position.y - PANEL.position.y - 40, PHOTO.size.x + 320, PHOTO.size.y + 160),
 		[Color(hue, 0.22), Color(hue, 0.0)], true))
 	var edge := Panel.new()
@@ -684,8 +699,8 @@ func _system_page(name: String, item: Dictionary) -> Control:
 	edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var line := StyleBoxFlat.new()
 	line.draw_center = false
-	line.border_color = Color(hue, 0.35)
-	line.set_border_width_all(1)
+	line.border_color = hue
+	line.set_border_width_all(3)
 	line.set_corner_radius_all(22)
 	edge.add_theme_stylebox_override("panel", line)
 
@@ -696,7 +711,7 @@ func _system_page(name: String, item: Dictionary) -> Control:
 		mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 		page.add_child(mark)
 	else:
-		var title := _label(_sans_bold, 46, FG)
+		var title := _label(_sans_bold, 46, INK)
 		title.text = str(system.get("fullname", info.get("name", name)))
 		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		title.position = Vector2(120, 120)
@@ -706,12 +721,12 @@ func _system_page(name: String, item: Dictionary) -> Control:
 	_add_life(page, specs, hue)
 
 	# Its hardware, down the left.
-	var heading := _label(_mono_wide, 16, AMBER)
+	var heading := _label(_mono_wide, 16, RED)
 	heading.text = "HARDWARE"
 	heading.position = Vector2(122, 300)
 	page.add_child(heading)
 	var rule := ColorRect.new()
-	rule.color = Color(AMBER, 0.25)
+	rule.color = Color(RED, 0.35)
 	rule.position = Vector2(122, 330)
 	rule.size = Vector2(430, 1)
 	page.add_child(rule)
@@ -725,11 +740,11 @@ func _system_page(name: String, item: Dictionary) -> Control:
 		bar.position = Vector2(122, y + 4)
 		bar.size = Vector2(3, 56)
 		page.add_child(bar)
-		var what := _label(_mono_wide, 13, MUTED)
+		var what := _label(_mono_wide, 13, INK_SOFT)
 		what.text = key.to_upper()
 		what.position = Vector2(138, y)
 		page.add_child(what)
-		var said := _label(_sans, 19, FG)
+		var said := _label(_sans, 19, INK)
 		said.text = value
 		said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		said.position = Vector2(138, y + 20)
@@ -749,9 +764,9 @@ func _system_page(name: String, item: Dictionary) -> Control:
 		if not pair[1] is String or pair[1] == "":
 			continue
 		var stat := VBoxContainer.new()
-		var small := _label(_mono_wide, 13, MUTED)
+		var small := _label(_mono_wide, 13, INK_SOFT)
 		small.text = pair[0]
-		var big := _label(_mono, 27, FG)
+		var big := _label(_mono, 27, INK)
 		big.text = pair[1]
 		stat.add_child(small)
 		stat.add_child(big)
@@ -762,7 +777,7 @@ func _system_page(name: String, item: Dictionary) -> Control:
 	var photo := _system_image(name, "photo.webp", false)
 	if photo != null:
 		page.add_child(_picture(photo, PHOTO))
-	var about := _label(_sans, 24, Color(FG, 0.88))
+	var about := _label(_sans, 24, Color(INK, 0.9))
 	about.text = str(info.get("description", ""))
 	about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	about.position = Vector2(PHOTO.position.x - 20, 705)
@@ -777,15 +792,15 @@ func _system_page(name: String, item: Dictionary) -> Control:
 	var facts = info.get("curiosities", [])
 	if facts is Array and not facts.is_empty():
 		var strip := ColorRect.new()
-		strip.color = Color(hue, 0.07)
+		strip.color = Color(hue, 0.3)
 		strip.position = Vector2(PANEL.position.x, 912)
 		strip.size = Vector2(PANEL.size.x, PANEL.end.y - 912)
 		page.add_child(strip)
-		var ask := _label(_mono_wide, 17, AMBER)
+		var ask := _label(_mono_wide, 17, RED)
 		ask.text = "DID YOU KNOW?"
 		ask.position = Vector2(122, 944)
 		page.add_child(ask)
-		var fact := _label(_sans, 21, FG)
+		var fact := _label(_sans, 21, INK)
 		fact.text = str(facts[0])
 		fact.position = Vector2(330, 942)
 		fact.size = Vector2(1480, 30)
@@ -810,19 +825,19 @@ func _add_best_sellers(page: Control, name: String, info: Dictionary) -> void:
 		if box == null:
 			continue
 		if shown == 0:
-			var heading := _label(_mono_wide, 16, AMBER)
+			var heading := _label(_mono_wide, 16, RED)
 			heading.text = "BEST SELLERS"
 			heading.position = Vector2(1390, 258)
 			page.add_child(heading)
 			var rule := ColorRect.new()
-			rule.color = Color(AMBER, 0.25)
+			rule.color = Color(RED, 0.35)
 			rule.position = Vector2(1390, 288)
 			rule.size = Vector2(410, 1)
 			page.add_child(rule)
 		var at: Vector2 = places[shown]
 		page.add_child(_picture(box, Rect2(at + Vector2(0, 12), Vector2(190, 200))))
 		# Games sold as a pair are named `Pokémon Ruby|Pokémon Sapphire`.
-		var caption := _label(_sans, 16, FG)
+		var caption := _label(_sans, 16, INK)
 		caption.text = str(titles[n]).replace("|", " / ")
 		caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		caption.max_lines_visible = 2
@@ -870,19 +885,19 @@ func _add_life(page: Control, specs: Dictionary, hue: Color) -> void:
 		var x := left + n * step
 		var dot := Panel.new()
 		var disc := StyleBoxFlat.new()
-		disc.bg_color = hue if n < events.size() - 1 else Color("#ffe347")
+		disc.bg_color = hue if n < events.size() - 1 else BROWN
 		disc.set_corner_radius_all(8)
 		dot.add_theme_stylebox_override("panel", disc)
 		dot.position = Vector2(x - 8, 179)
 		dot.size = Vector2(16, 16)
 		page.add_child(dot)
-		var year := _label(_mono, 28, FG)
+		var year := _label(_mono, 28, INK)
 		year.text = str(events[n].year)
 		year.position = Vector2(x - 80, 128)
 		year.size = Vector2(160, 36)
 		year.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		page.add_child(year)
-		var what := _label(_sans, 19, SOFT)
+		var what := _label(_sans, 19, INK_SOFT)
 		what.text = events[n].what
 		what.position = Vector2(x - 90, 204)
 		what.size = Vector2(180, 26)
